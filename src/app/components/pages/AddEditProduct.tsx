@@ -102,6 +102,10 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
   const [imageSearchMessage, setImageSearchMessage] = useState("");
   const [manualImageUrl, setManualImageUrl] = useState("");
   const [selectedImageSource, setSelectedImageSource] = useState<{ source: string; sourceUrl: string; license: string } | null>(null);
+  const [catalogueSearchQuery, setCatalogueSearchQuery] = useState("");
+  const [catalogueImageResults, setCatalogueImageResults] = useState<Array<{ id: string; name: string; brand: string | null; source_catalogue_id: string | null; image_url: string }>>([]);
+  const [selectedCatalogueProduct, setSelectedCatalogueProduct] = useState<{ id: string; name: string; image_url: string } | null>(null);
+  const [isSearchingCatalogue, setIsSearchingCatalogue] = useState(false);
 
   const [categories, setCategories] = useState<StoreCategory[]>([]);
 
@@ -194,6 +198,35 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
     fetchCategories();
     return () => { cancelled = true; };
   }, []);
+
+  const searchSharedCatalogueImages = async () => {
+    const query = (catalogueSearchQuery || form.name).trim();
+    if (!query) return;
+    setIsSearchingCatalogue(true);
+    setCatalogueImageResults([]);
+    try {
+      const safeQuery = query.replace(/[%_,]/g, " ");
+      const { data, error } = await supabase.from("universal_products")
+        .select("id,name,brand,source_catalogue_id,image_url")
+        .or(`name.ilike.%${safeQuery}%,brand.ilike.%${safeQuery}%,source_catalogue_id.ilike.%${safeQuery}%`)
+        .not("image_url", "is", null).order("name", { ascending: true }).limit(30);
+      if (error) throw error;
+      const results = (data || []).filter((row: any) => typeof row.image_url === "string" && /^https?:\/\//i.test(row.image_url.trim()));
+      setCatalogueImageResults(results as any);
+      if (!results.length) setImageSearchMessage("No image-bearing Rivo catalogue products found. Try a shorter product name or RC code.");
+    } catch (error: any) {
+      setImageSearchMessage(error?.message || "Could not search the Rivo shared catalogue.");
+    } finally { setIsSearchingCatalogue(false); }
+  };
+
+  const selectSharedCatalogueImage = (result: { id: string; name: string; image_url: string }) => {
+    setSelectedCatalogueProduct({ id: result.id, name: result.name, image_url: result.image_url });
+    setImageFiles([]); setImageFile(null); setExistingImageUrls([]);
+    setImageUrl(result.image_url);
+    setSelectedImageSource({ source: "Rivo Shared Catalogue", sourceUrl: result.image_url, license: "Existing approved Rivo catalogue image" });
+    setIsImageError(false);
+    setImageSearchMessage(`Selected the existing Rivo catalogue image for ${result.name}. The vendor listing will link to this master product.`);
+  };
 
   const searchProductImages = async () => {
     const query = (imageSearchQuery || form.name).trim();
