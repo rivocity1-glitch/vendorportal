@@ -11,6 +11,7 @@ export interface ExistingProduct {
   weight?: string | null;
   gstPercent?: number | null;
   aliases?: string[];
+  imageUrl?: string | null;
 }
 
 /**
