@@ -620,6 +620,15 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         throw new Error("Authentication failed: no active vendor session was found.");
       }
 
+      const { data: vendor, error: vendorError } = await supabase
+        .from("vendors")
+        .select("id")
+        .eq("auth_user_id", user.id)
+        .single();
+      if (vendorError || !vendor) {
+        throw new Error(vendorError?.message || "Could not identify the active vendor account.");
+      }
+
       const toPayload = (item: ReviewItem) => ({
         name: item.name?.trim() || "",
         catalogProductId: item.catalogProductId?.trim() || null,
@@ -662,6 +671,33 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         totals.inactive_vendor_listings += Number(result.inactive_vendor_listings || 0);
         totals.failed += Number(result.failed || 0);
         if (Array.isArray(result.errors)) errors.push(...result.errors);
+      }
+
+      // The batch RPC creates/updates listings, but canonical image linking is
+      // completed here so an existing master image is attached even when the
+      // RPC does not persist the optional imageUrl field.
+      const importedNames = Array.from(new Set(selectedItems.map(item => item.name?.trim()).filter((name): name is string => !!name)));
+      if (importedNames.length > 0) {
+        const { data: vendorProducts, error: vendorProductsError } = await supabase
+          .from("products")
+          .select("id,name,image_url,barcode,universal_product_id")
+          .eq("vendor_id", vendor.id)
+          .in("name", importedNames);
+        if (vendorProductsError) {
+          console.warn("Imported products saved, but image-link verification failed:", vendorProductsError.message);
+        } else {
+          for (const item of selectedItems) {
+            const matches = (vendorProducts || []).filter((row: any) =>
+              item.barcode?.trim()
+                ? row.barcode === item.barcode.trim()
+                : String(row.name || "").trim().toLowerCase() === String(item.name || "").trim().toLowerCase()
+            );
+            const target = matches.find((row: any) => !row.image_url) || matches[0];
+            if (target && !target.image_url) {
+              await attachSharedCatalogueImage(target.id, item);
+            }
+          }
+        }
       }
 
       alert(
