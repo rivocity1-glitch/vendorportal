@@ -119,7 +119,7 @@ export async function runImportPipeline(file: File, existingProducts: ExistingPr
   const masterRows: any[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase.from('universal_products')
-      .select('id,name,brand,category_id,barcode,manufacturer,weight,source_catalogue_id')
+      .select('id,name,brand,category_id,barcode,manufacturer,weight,source_catalogue_id,image_url')
       .order('created_at', { ascending: true })
       .range(from, from + 999);
     if (error) throw new Error(`Could not load the shared product catalogue for matching: ${error.message}`);
@@ -147,8 +147,10 @@ export async function runImportPipeline(file: File, existingProducts: ExistingPr
     barcode: row.barcode || null,
     sku: null,
     weight: row.weight || null,
-    aliases: aliasesByMaster.get(row.id) || []
+    aliases: aliasesByMaster.get(row.id) || [],
+    imageUrl: typeof row.image_url === 'string' ? row.image_url : null
   }));
+  const sharedProductById = new Map(sharedProducts.map(product => [product.id, product]));
   const reviewItems: ReviewItem[] = [];
   let newProductsCount = 0;
   let existingProductsCount = 0;
@@ -192,7 +194,7 @@ export async function runImportPipeline(file: File, existingProducts: ExistingPr
       manufacturer: product.manufacturer ?? null,
       brand: product.brand ?? null,
       catalogProductId: product.catalogProductId ?? (productMatch.matchType === 'Exact' ? productMatch.productId : null),
-      imageUrl: product.imageUrl ?? null,
+      imageUrl: product.imageUrl?.trim() || (productMatch.matchType === 'Exact' ? sharedProductById.get(productMatch.productId)?.imageUrl || null : null),
       description: product.description ?? null,
       categoryId: product.categoryId ?? null,
       verificationStatus: product.verificationStatus ?? null,
