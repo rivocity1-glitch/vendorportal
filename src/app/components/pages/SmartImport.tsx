@@ -1009,8 +1009,16 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                         />
                       </td>
 
-                      <td className="px-4 py-2 sticky left-[48px] z-20 bg-card border-r border-border">
-                        <input
+                      <td className="px-3 py-2 sticky left-[48px] z-20 bg-card border-r border-border">
+                        <div className="flex items-center gap-2 min-w-[210px]">
+                          <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-border bg-white flex items-center justify-center">
+                            {item.imageUrl ? (
+                              <img src={item.imageUrl} alt={item.name || "Product"} loading="lazy" className="h-full w-full object-contain" onError={e => { e.currentTarget.style.display = "none"; }} />
+                            ) : (
+                              <span className="text-[10px] text-muted-foreground text-center px-1">No image</span>
+                            )}
+                          </div>
+                          <input
                           value={item.name || ""}
                           onChange={e =>
                             updateItemField(
@@ -1020,7 +1028,8 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                             )
                           }
                           className={`w-48 h-9 px-2 text-sm border border-transparent hover:border-border rounded-lg bg-background focus:outline-none focus:border-[#10B981]`}
-                        />
+                          />
+                        </div>
                       </td>
 
                       <td className="px-4 py-2 sticky left-[248px] z-20 bg-card border-r-2 border-border/80">
