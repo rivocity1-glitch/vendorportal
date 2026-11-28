@@ -881,6 +881,17 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
             )}
 
             <div className="border-t border-border pt-3 space-y-2">
+              <label className="block text-[10px] font-semibold uppercase tracking-wider text-emerald-700">Choose from Rivo shared catalogue</label>
+              <div className="flex gap-2">
+                <input type="search" value={catalogueSearchQuery} onChange={e => setCatalogueSearchQuery(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); void searchSharedCatalogueImages(); } }} placeholder={form.name || "Search product name, brand or RC code"} className="min-w-0 flex-1 h-9 px-3 text-xs border border-border rounded-lg bg-background focus:outline-none focus:border-[#10B981]" />
+                <button type="button" onClick={() => void searchSharedCatalogueImages()} disabled={isSearchingCatalogue} className="h-9 px-3 rounded-lg bg-[#10B981] hover:bg-[#059669] text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50">{isSearchingCatalogue ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />} Search</button>
+              </div>
+              <p className="text-[10px] text-muted-foreground">Searches Rivo's existing image-bearing master products. Selecting one links your listing to that shared product and uses its image as the default. Your own uploaded images remain separate.</p>
+              {selectedCatalogueProduct && <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-xs text-emerald-800"><img src={selectedCatalogueProduct.image_url} alt="" className="h-10 w-10 rounded object-contain bg-white" /><span className="min-w-0 flex-1">Selected: <strong>{selectedCatalogueProduct.name}</strong></span><button type="button" onClick={() => { setSelectedCatalogueProduct(null); setImageUrl(""); setSelectedImageSource(null); }} className="rounded px-2 py-1 hover:bg-emerald-100">Remove</button></div>}
+              {catalogueImageResults.length > 0 && <div className="grid grid-cols-2 gap-2 max-h-64 overflow-y-auto">{catalogueImageResults.map(result => <button type="button" key={result.id} onClick={() => selectSharedCatalogueImage(result)} className={`rounded-lg border p-2 text-left hover:border-emerald-400 ${selectedCatalogueProduct?.id === result.id ? "border-emerald-500 bg-emerald-50" : "border-border"}`}><img src={result.image_url} alt={result.name} loading="lazy" className="h-24 w-full rounded bg-white object-contain" /><span className="mt-1 block text-xs font-semibold line-clamp-2">{result.name}</span><span className="block text-[10px] text-muted-foreground">{result.brand || "Unbranded"} · {result.source_catalogue_id || "Rivo catalogue"}</span></button>)}</div>}
+            </div>
+
+            <div className="border-t border-border pt-3 space-y-2">
               <label className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Find a packaged product image</label>
               <div className="flex gap-2">
                 <input
