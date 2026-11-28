@@ -575,7 +575,14 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
         savedProductId = insertedProduct.id;
       }
 
-      const universalProductId = await resolveUniversalProduct(savedProductId);
+      const universalProductId = selectedCatalogueProduct?.id || await resolveUniversalProduct(savedProductId);
+      if (selectedCatalogueProduct?.id) {
+        const { error: catalogueLinkError } = await supabase.from("products").update({
+          universal_product_id: selectedCatalogueProduct.id,
+          ...(imageFiles.length === 0 && retainedImageUrls.length === 0 ? { image_url: selectedCatalogueProduct.image_url } : {})
+        }).eq("id", savedProductId);
+        if (catalogueLinkError) throw new Error(`Product saved, but shared catalogue image linking failed: ${catalogueLinkError.message}`);
+      }
 
       let uploadedVendorImageUrls: string[] = [];
       if (imageFiles.length > 0) {
