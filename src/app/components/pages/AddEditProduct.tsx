@@ -209,9 +209,36 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
       const { data, error } = await supabase.from("universal_products")
         .select("id,name,brand,source_catalogue_id,image_url")
         .or(`name.ilike.%${safeQuery}%,brand.ilike.%${safeQuery}%,source_catalogue_id.ilike.%${safeQuery}%`)
-        .not("image_url", "is", null).order("name", { ascending: true }).limit(30);
+        .order("name", { ascending: true }).limit(50);
       if (error) throw error;
-      const results = (data || []).filter((row: any) => typeof row.image_url === "string" && /^https?:\/\//i.test(row.image_url.trim()));
+
+      const masters = data || [];
+      const galleryImageByMaster = new Map<string, string>();
+      const masterIds = masters.map((row: any) => row.id).filter(Boolean);
+      if (masterIds.length > 0) {
+        const { data: galleryRows, error: galleryError } = await supabase
+          .from("universal_product_images")
+          .select("universal_product_id,image_url,is_primary,created_at")
+          .in("universal_product_id", masterIds)
+          .order("is_primary", { ascending: false })
+          .order("created_at", { ascending: true });
+        if (galleryError) throw galleryError;
+        for (const row of galleryRows || []) {
+          const url = typeof row.image_url === "string" ? row.image_url.trim() : "";
+          if (url && /^https?:\\/\\//i.test(url) && !galleryImageByMaster.has(row.universal_product_id)) {
+            galleryImageByMaster.set(row.universal_product_id, url);
+          }
+        }
+      }
+
+      const results = masters.map((row: any) => {
+        const canonicalUrl = typeof row.image_url === "string" ? row.image_url.trim() : "";
+        const imageUrl = canonicalUrl && /^https?:\\/\\//i.test(canonicalUrl)
+          ? canonicalUrl
+          : galleryImageByMaster.get(row.id) || "";
+        return { ...row, image_url: imageUrl };
+      }).filter((row: any) => !!row.image_url);
+
       setCatalogueImageResults(results as any);
       if (!results.length) setImageSearchMessage("No image-bearing Rivo catalogue products found. Try a shorter product name or RC code.");
     } catch (error: any) {
