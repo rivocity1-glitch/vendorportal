@@ -14,7 +14,7 @@ AS $$
     SELECT DISTINCT token
     FROM regexp_split_to_table(
       regexp_replace(lower(trim(coalesce(p_value, ''))), '[^[:alnum:]]+', ' ', 'g'),
-      '\\s+'
+      '[[:space:]]+'
     ) AS token
     WHERE token <> ''
   ) normalized;
@@ -66,7 +66,7 @@ AS $$
 DECLARE
   v_name_key text := public.rivocity_normalize_product_name(p_name);
   v_brand_key text := lower(trim(coalesce(p_brand, '')));
-  v_pack_key text := regexp_replace(lower(trim(coalesce(p_pack_size, ''))), '\\s+', '', 'g');
+  v_pack_key text := regexp_replace(lower(trim(coalesce(p_pack_size, ''))), '[[:space:]]+', '', 'g');
   v_unit_key text := lower(trim(coalesce(p_unit, '')));
   v_variant_key text := public.rivocity_normalize_product_name(p_variant);
   v_match_id uuid;
@@ -82,7 +82,7 @@ BEGIN
     FROM public.universal_products up
     WHERE public.rivocity_normalize_product_name(up.name) = v_name_key
       AND lower(trim(coalesce(up.brand, ''))) = v_brand_key
-      AND regexp_replace(lower(trim(coalesce(up.weight, up.pack_size, ''))), '\\s+', '', 'g') = v_pack_key
+      AND regexp_replace(lower(trim(coalesce(up.weight, up.pack_size, ''))), '[[:space:]]+', '', 'g') = v_pack_key
       AND lower(trim(coalesce(up.unit, ''))) = v_unit_key
       AND public.rivocity_normalize_product_name(up.product_variant) = v_variant_key
 
@@ -133,8 +133,8 @@ BEGIN
 
   IF NOT FOUND THEN RETURN NEW; END IF;
 
-  v_listing_pack := regexp_replace(lower(trim(coalesce(NEW.weight, ''))), '\\s+', '', 'g');
-  v_master_pack := regexp_replace(lower(trim(coalesce(v_master.weight, v_master.pack_size, ''))), '\\s+', '', 'g');
+  v_listing_pack := regexp_replace(lower(trim(coalesce(NEW.weight, ''))), '[[:space:]]+', '', 'g');
+  v_master_pack := regexp_replace(lower(trim(coalesce(v_master.weight, v_master.pack_size, ''))), '[[:space:]]+', '', 'g');
   v_listing_variant := public.rivocity_normalize_product_name(v_master.product_variant);
 
   IF public.rivocity_normalize_product_name(NEW.name) <> public.rivocity_normalize_product_name(v_master.name)
@@ -174,7 +174,7 @@ INSERT INTO public.universal_product_aliases (
 )
 SELECT up.id, up.name, public.rivocity_normalize_product_name(up.name),
   lower(trim(coalesce(up.brand, ''))),
-  regexp_replace(lower(trim(coalesce(up.weight, up.pack_size, ''))), '\\s+', '', 'g'),
+  regexp_replace(lower(trim(coalesce(up.weight, up.pack_size, ''))), '[[:space:]]+', '', 'g'),
   lower(trim(coalesce(up.unit, ''))),
   public.rivocity_normalize_product_name(up.product_variant),
   'canonical'
