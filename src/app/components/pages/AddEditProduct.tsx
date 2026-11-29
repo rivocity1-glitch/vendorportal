@@ -8,8 +8,6 @@ import {
   Sparkles,
   Percent,
   Save,
-  Search,
-  ExternalLink
 } from "lucide-react";
 import { supabase } from "../../../lib/supabase";
 
@@ -123,47 +121,80 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
 
   // Hydrate the form whenever the selected product changes, including Previous/Next navigation.
   useEffect(() => {
-    if (!product?.id) {
-      setForm({ name: "", category_id: "", price: "", cost_price: "", mrp: "", gst_slab: "5", batch_number: "", expiry_date: "", weightValue: "", weightUnit: "Pcs", description: "", stock: "", sku: "", barcode: "", is_exclusive: false, allow_loose_quantity: false, loose_min_quantity: "100", loose_max_quantity: "5000", loose_step_quantity: "100", loose_unit: "Pcs" });
-      setImageUrl(""); setImageFiles([]); setImageFile(null); setExistingImageUrls([]);
-      return;
-    }
-    const rawWeight = String(product.weight || "").trim();
-    // Legacy catalogue values may contain units in several formats (for example
-    // "250 g", "100gm", or "1.5 kg"). Keep the numeric value separate from its unit
-    // because weightValue is bound to an HTML number input.
-    const weightMatch = rawWeight.match(/^([0-9]+(?:\\.[0-9]+)?)\\s*(kg|g|gm|ml|ltr|l|pcs|bottle|pack|unit|set|dozen)?$/i);
-    const weightUnitAliases: Record<string, string> = {
-      g: "Gm", gm: "Gm", kg: "Kg", ml: "Ml", l: "Ltr", ltr: "Ltr",
-      pcs: "Pcs", bottle: "Bottle", pack: "Pack", unit: "Unit", set: "Set", dozen: "Dozen"
+    let cancelled = false;
+    const hydrateProduct = async () => {
+      if (!product?.id) {
+        setForm({ name: "", category_id: "", price: "", cost_price: "", mrp: "", gst_slab: "5", batch_number: "", expiry_date: "", weightValue: "", weightUnit: "Pcs", description: "", stock: "", sku: "", barcode: "", is_exclusive: false, allow_loose_quantity: false, loose_min_quantity: "100", loose_max_quantity: "5000", loose_step_quantity: "100", loose_unit: "Pcs" });
+        setImageUrl("");
+        setImageFiles([]);
+        setImageFile(null);
+        setExistingImageUrls([]);
+        return;
+      }
+
+      const rawWeight = String(product.weight || "").trim();
+      const weightMatch = rawWeight.match(/^([0-9]+(?:\\.[0-9]+)?)\\s*(kg|g|gm|ml|ltr|l|pcs|bottle|pack|unit|set|dozen)?$/i);
+      const weightUnitAliases: Record<string, string> = {
+        g: "Gm", gm: "Gm", kg: "Kg", ml: "Ml", l: "Ltr", ltr: "Ltr",
+        pcs: "Pcs", bottle: "Bottle", pack: "Pack", unit: "Unit", set: "Set", dozen: "Dozen"
+      };
+      const parsedWeightValue = weightMatch ? weightMatch[1] : rawWeight.match(/[0-9]+(?:\\.[0-9]+)?/)?.[0] || "";
+      const parsedWeightUnit = weightMatch?.[2]
+        ? weightUnitAliases[weightMatch[2].toLowerCase()] || "Pcs"
+        : "Pcs";
+
+      const rawImages = product.image_url;
+      let imageUrls: string[] = [];
+      if (typeof rawImages === "string" && rawImages.trim()) {
+        try {
+          const parsed = JSON.parse(rawImages);
+          imageUrls = Array.isArray(parsed)
+            ? parsed.filter((value): value is string => typeof value === "string" && /^https?:\\/\\//i.test(value))
+            : [];
+        } catch {
+          if (/^https?:\\/\\//i.test(rawImages.trim())) imageUrls = [rawImages.trim()];
+        }
+      } else if (Array.isArray(rawImages)) {
+        imageUrls = rawImages.filter((value): value is string => typeof value === "string" && /^https?:\\/\\//i.test(value));
+      }
+
+      // products.image_url may contain the shared default URL for customer
+      // display. Do not mistake that shared URL for a vendor-owned override.
+      const sharedImageUrls = new Set<string>();
+      if (product.universal_product_id) {
+        const [masterResult, galleryResult] = await Promise.all([
+          supabase.from("universal_products").select("image_url").eq("id", product.universal_product_id).maybeSingle(),
+          supabase.from("universal_product_images").select("image_url").eq("universal_product_id", product.universal_product_id)
+        ]);
+        if (masterResult.data?.image_url) sharedImageUrls.add(String(masterResult.data.image_url).trim());
+        for (const row of galleryResult.data || []) {
+          if (row.image_url) sharedImageUrls.add(String(row.image_url).trim());
+        }
+      }
+      imageUrls = imageUrls.filter(url => !sharedImageUrls.has(url));
+      if (cancelled) return;
+
+      setForm({
+        name: String(product.name || ""), category_id: String(product.category_id || ""),
+        price: product.price == null ? "" : String(product.price), cost_price: product.cost_price == null ? "" : String(product.cost_price), mrp: product.mrp == null ? "" : String(product.mrp),
+        gst_slab: String(product.gst_slab ?? "5").replace(/%/g, "").trim() || "5",
+        batch_number: String(product.batch_number || ""), expiry_date: product.expiry_date ? String(product.expiry_date).slice(0, 10) : "",
+        weightValue: parsedWeightValue,
+        weightUnit: parsedWeightUnit,
+        description: String(product.description || ""), stock: product.stock == null ? "" : String(product.stock), sku: String(product.sku || ""), barcode: String(product.barcode || ""),
+        is_exclusive: product.is_exclusive === true, allow_loose_quantity: product.allow_loose_quantity === true,
+        loose_min_quantity: product.loose_min_quantity == null ? "100" : String(product.loose_min_quantity),
+        loose_max_quantity: product.loose_max_quantity == null ? "5000" : String(product.loose_max_quantity),
+        loose_step_quantity: product.loose_step_quantity == null ? "100" : String(product.loose_step_quantity), loose_unit: String(product.loose_unit || "Pcs")
+      });
+      setExistingImageUrls(imageUrls);
+      setImageUrl(imageUrls[0] || "");
+      setImageFiles([]);
+      setImageFile(null);
+      setIsImageError(false);
     };
-    const parsedWeightValue = weightMatch ? weightMatch[1] : rawWeight.match(/[0-9]+(?:\\.[0-9]+)?/)?.[0] || "";
-    const parsedWeightUnit = weightMatch?.[2]
-      ? weightUnitAliases[weightMatch[2].toLowerCase()] || "Pcs"
-      : "Pcs";
-    const rawImages = product.image_url;
-    let imageUrls: string[] = [];
-    if (typeof rawImages === "string" && rawImages.trim()) {
-      try { const parsed = JSON.parse(rawImages); imageUrls = Array.isArray(parsed) ? parsed.filter((value): value is string => typeof value === "string" && /^https?:\/\//i.test(value)) : []; }
-      catch { if (/^https?:\/\//i.test(rawImages.trim())) imageUrls = [rawImages.trim()]; }
-    } else if (Array.isArray(rawImages)) {
-      imageUrls = rawImages.filter((value): value is string => typeof value === "string" && /^https?:\/\//i.test(value));
-    }
-    setForm({
-      name: String(product.name || ""), category_id: String(product.category_id || ""),
-      price: product.price == null ? "" : String(product.price), cost_price: product.cost_price == null ? "" : String(product.cost_price), mrp: product.mrp == null ? "" : String(product.mrp),
-      gst_slab: String(product.gst_slab ?? "5").replace(/%/g, "").trim() || "5",
-      batch_number: String(product.batch_number || ""), expiry_date: product.expiry_date ? String(product.expiry_date).slice(0, 10) : "",
-      weightValue: parsedWeightValue,
-      weightUnit: parsedWeightUnit,
-      description: String(product.description || ""), stock: product.stock == null ? "" : String(product.stock), sku: String(product.sku || ""), barcode: String(product.barcode || ""),
-      is_exclusive: product.is_exclusive === true, allow_loose_quantity: product.allow_loose_quantity === true,
-      loose_min_quantity: product.loose_min_quantity == null ? "100" : String(product.loose_min_quantity),
-      loose_max_quantity: product.loose_max_quantity == null ? "5000" : String(product.loose_max_quantity),
-      loose_step_quantity: product.loose_step_quantity == null ? "100" : String(product.loose_step_quantity), loose_unit: String(product.loose_unit || "Pcs")
-    });
-    setExistingImageUrls(imageUrls); setImageUrl(imageUrls[0] || ""); setImageFiles([]); setImageFile(null);
-    setIsImageError(false);
+    void hydrateProduct();
+    return () => { cancelled = true; };
   }, [product?.id]);
   useEffect(() => {
     let cancelled = false;
