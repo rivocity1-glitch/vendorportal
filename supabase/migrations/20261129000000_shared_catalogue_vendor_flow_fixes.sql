@@ -20,7 +20,7 @@ ALTER TABLE public.universal_product_images
   ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
 CREATE INDEX IF NOT EXISTS universal_product_images_product_order_idx
   ON public.universal_product_images (universal_product_id, is_primary DESC, created_at ASC);
-CREATE UNIQUE INDEX IF NOT EXISTS universal_product_images_product_url_uidx
+CREATE INDEX IF NOT EXISTS universal_product_images_product_url_idx
   ON public.universal_product_images (universal_product_id, image_url);
 ALTER TABLE public.universal_product_images ENABLE ROW LEVEL SECURITY;
 GRANT SELECT ON public.universal_product_images TO anon, authenticated;
@@ -44,7 +44,7 @@ CREATE POLICY "Vendors can add images for their own linked products" ON public.u
 DROP POLICY IF EXISTS "Vendors can upload their own product images" ON storage.objects;
 CREATE POLICY "Vendors can upload their own product images" ON storage.objects FOR INSERT TO authenticated WITH CHECK (
   bucket_id = 'product-images' AND EXISTS (SELECT 1 FROM public.vendors v JOIN public.products p ON p.vendor_id = v.id
-    WHERE v.auth_user_id = auth.uid() AND name LIKE 'vendor-products/' || v.id::text || '/' || p.id::text || '/%')
+    WHERE v.auth_user_id = auth.uid() AND storage.objects.name LIKE 'vendor-products/' || v.id::text || '/' || p.id::text || '/%')
 );
 
 CREATE OR REPLACE FUNCTION public.import_vendor_product(p_product jsonb)
