@@ -118,7 +118,7 @@ BEGIN
     WHERE up.barcode = v_barcode
       AND lower(trim(coalesce(up.brand,''))) = lower(coalesce(v_brand,''))
       AND ((v_weight IS NULL AND nullif(trim(coalesce(up.weight, up.pack_size, '')), '') IS NULL)
-        OR (v_weight IS NOT NULL AND regexp_replace(lower(trim(coalesce(up.weight, up.pack_size, ''))), '\\s+', '', 'g') = regexp_replace(lower(trim(v_weight)), '\\s+', '', 'g')))
+        OR (v_weight IS NOT NULL AND regexp_replace(lower(trim(coalesce(up.weight, up.pack_size, ''))), '\s+', '', 'g') = regexp_replace(lower(trim(v_weight)), '\s+', '', 'g')))
       AND (v_unit IS NULL OR lower(trim(coalesce(up.unit,''))) = lower(trim(v_unit)))
     ORDER BY up.created_at LIMIT 1;
   END IF;
@@ -127,7 +127,7 @@ BEGIN
     WHERE lower(trim(up.name)) = lower(v_name)
       AND lower(trim(coalesce(up.brand,''))) = lower(coalesce(v_brand,''))
       AND ((v_weight IS NULL AND nullif(trim(coalesce(up.weight, up.pack_size, '')), '') IS NULL)
-        OR (v_weight IS NOT NULL AND regexp_replace(lower(trim(coalesce(up.weight, up.pack_size, ''))), '\\s+', '', 'g') = regexp_replace(lower(trim(v_weight)), '\\s+', '', 'g')))
+        OR (v_weight IS NOT NULL AND regexp_replace(lower(trim(coalesce(up.weight, up.pack_size, ''))), '\s+', '', 'g') = regexp_replace(lower(trim(v_weight)), '\s+', '', 'g')))
       AND (v_unit IS NULL OR lower(trim(coalesce(up.unit,''))) = lower(trim(v_unit)))
     ORDER BY up.created_at LIMIT 1;
   END IF;
@@ -153,6 +153,8 @@ BEGIN
       candidate_image_url = coalesce(nullif(trim(candidate_image_url),''), v_image),
       product_variant = coalesce(nullif(trim(product_variant),''), nullif(trim(p_product->>'productVariant'),'')),
       pack_size = coalesce(nullif(trim(pack_size),''), nullif(trim(p_product->>'packSize'),'')),
+      weight = coalesce(nullif(trim(weight),''), v_weight),
+      unit = coalesce(nullif(trim(unit),''), v_unit),
       updated_at = now()
     WHERE id = v_universal_id;
   END IF;
@@ -212,6 +214,10 @@ BEGIN
         barcode = coalesce(v_barcode, barcode),
         sku = coalesce(v_sku, sku),
         manufacturer = coalesce(nullif(trim(p_product->>'manufacturer'),''), manufacturer),
+        weight = coalesce(v_weight, weight),
+        unit = coalesce(v_unit, unit),
+        purchase_rate = coalesce(nullif(p_product->>'purchaseRate','')::numeric, purchase_rate),
+        selling_rate = coalesce(v_price, selling_rate),
         updated_at = now()
     WHERE id = v_existing.id AND vendor_id = v_vendor_id
     RETURNING id INTO v_product_id;
@@ -247,14 +253,14 @@ BEGIN
     SELECT up.id INTO v_master_id FROM public.universal_products up
     WHERE up.barcode = v_product.barcode
       AND lower(trim(coalesce(up.brand,''))) = lower(coalesce(v_product.brand,''))
-      AND regexp_replace(lower(trim(coalesce(up.weight, up.pack_size, ''))), '\\s+', '', 'g') = regexp_replace(lower(trim(coalesce(v_product.weight, ''))), '\\s+', '', 'g')
+      AND regexp_replace(lower(trim(coalesce(up.weight, up.pack_size, ''))), '\s+', '', 'g') = regexp_replace(lower(trim(coalesce(v_product.weight, ''))), '\s+', '', 'g')
       AND lower(trim(coalesce(up.unit,''))) = lower(trim(coalesce(v_product.unit,'')))
     ORDER BY up.created_at LIMIT 1;
   ELSE
     SELECT up.id INTO v_master_id FROM public.universal_products up
     WHERE lower(trim(up.name)) = lower(trim(v_product.name))
       AND lower(trim(coalesce(up.brand,''))) = lower(coalesce(v_product.brand,''))
-      AND regexp_replace(lower(trim(coalesce(up.weight, up.pack_size, ''))), '\\s+', '', 'g') = regexp_replace(lower(trim(coalesce(v_product.weight, ''))), '\\s+', '', 'g')
+      AND regexp_replace(lower(trim(coalesce(up.weight, up.pack_size, ''))), '\s+', '', 'g') = regexp_replace(lower(trim(coalesce(v_product.weight, ''))), '\s+', '', 'g')
       AND lower(trim(coalesce(up.unit,''))) = lower(trim(coalesce(v_product.unit,'')))
     ORDER BY up.created_at LIMIT 1;
   END IF;
