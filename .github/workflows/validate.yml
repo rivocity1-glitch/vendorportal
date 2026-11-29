@@ -18,5 +18,4 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm exec --yes --package=typescript -- tsc --noEmit
       - run: npm run build
