@@ -96,17 +96,6 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
   const [isDragActive, setIsDragActive] = useState(false);
   const [isImageError, setIsImageError] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [imageSearchQuery, setImageSearchQuery] = useState("");
-  const [imageSearchResults, setImageSearchResults] = useState<Array<{ name: string; brand: string; image: string; barcode: string; source?: string; sourceUrl?: string; license?: string }>>([]);
-  const [isSearchingImages, setIsSearchingImages] = useState(false);
-  const [imageSearchMessage, setImageSearchMessage] = useState("");
-  const [manualImageUrl, setManualImageUrl] = useState("");
-  const [selectedImageSource, setSelectedImageSource] = useState<{ source: string; sourceUrl: string; license: string } | null>(null);
-  const [catalogueSearchQuery, setCatalogueSearchQuery] = useState("");
-  const [catalogueImageResults, setCatalogueImageResults] = useState<Array<{ id: string; name: string; brand: string | null; source_catalogue_id: string | null; image_url: string }>>([]);
-  const [selectedCatalogueProduct, setSelectedCatalogueProduct] = useState<{ id: string; name: string; image_url: string } | null>(null);
-  const [isSearchingCatalogue, setIsSearchingCatalogue] = useState(false);
-
   const [categories, setCategories] = useState<StoreCategory[]>([]);
 
   const [form, setForm] = useState({
@@ -136,7 +125,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
   useEffect(() => {
     if (!product?.id) {
       setForm({ name: "", category_id: "", price: "", cost_price: "", mrp: "", gst_slab: "5", batch_number: "", expiry_date: "", weightValue: "", weightUnit: "Pcs", description: "", stock: "", sku: "", barcode: "", is_exclusive: false, allow_loose_quantity: false, loose_min_quantity: "100", loose_max_quantity: "5000", loose_step_quantity: "100", loose_unit: "Pcs" });
-      setImageUrl(""); setImageFiles([]); setImageFile(null); setExistingImageUrls([]); setSelectedImageSource(null);
+      setImageUrl(""); setImageFiles([]); setImageFile(null); setExistingImageUrls([]);
       return;
     }
     const rawWeight = String(product.weight || "").trim();
@@ -174,7 +163,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
       loose_step_quantity: product.loose_step_quantity == null ? "100" : String(product.loose_step_quantity), loose_unit: String(product.loose_unit || "Pcs")
     });
     setExistingImageUrls(imageUrls); setImageUrl(imageUrls[0] || ""); setImageFiles([]); setImageFile(null);
-    setImageSearchQuery(""); setImageSearchResults([]); setImageSearchMessage(""); setManualImageUrl(""); setSelectedImageSource(null); setIsImageError(false);
+    setIsImageError(false);
   }, [product?.id]);
   useEffect(() => {
     let cancelled = false;
@@ -199,231 +188,6 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
     return () => { cancelled = true; };
   }, []);
 
-  const searchSharedCatalogueImages = async () => {
-    const query = (catalogueSearchQuery || form.name).trim();
-    if (!query) return;
-    setIsSearchingCatalogue(true);
-    setCatalogueImageResults([]);
-    try {
-      const safeQuery = query.replace(/[%_,]/g, " ");
-      const { data, error } = await supabase.from("universal_products")
-        .select("id,name,brand,source_catalogue_id,image_url")
-        .or(`name.ilike.%${safeQuery}%,brand.ilike.%${safeQuery}%,source_catalogue_id.ilike.%${safeQuery}%`)
-        .order("name", { ascending: true }).limit(50);
-      if (error) throw error;
-
-      const masters = data || [];
-      const galleryImageByMaster = new Map<string, string>();
-      const masterIds = masters.map((row: any) => row.id).filter(Boolean);
-      if (masterIds.length > 0) {
-        const { data: galleryRows, error: galleryError } = await supabase
-          .from("universal_product_images")
-          .select("universal_product_id,image_url,is_primary,created_at")
-          .in("universal_product_id", masterIds)
-          .order("is_primary", { ascending: false })
-          .order("created_at", { ascending: true });
-        if (galleryError) throw galleryError;
-        for (const row of galleryRows || []) {
-          const url = typeof row.image_url === "string" ? row.image_url.trim() : "";
-          if (url && /^https?:\/\//i.test(url) && !galleryImageByMaster.has(row.universal_product_id)) {
-            galleryImageByMaster.set(row.universal_product_id, url);
-          }
-        }
-      }
-
-      const results = masters.map((row: any) => {
-        const canonicalUrl = typeof row.image_url === "string" ? row.image_url.trim() : "";
-        const imageUrl = canonicalUrl && /^https?:\/\//i.test(canonicalUrl)
-          ? canonicalUrl
-          : galleryImageByMaster.get(row.id) || "";
-        return { ...row, image_url: imageUrl };
-      }).filter((row: any) => !!row.image_url);
-
-      setCatalogueImageResults(results as any);
-      if (!results.length) setImageSearchMessage("No image-bearing Rivo catalogue products found. Try a shorter product name or RC code.");
-    } catch (error: any) {
-      setImageSearchMessage(error?.message || "Could not search the Rivo shared catalogue.");
-    } finally { setIsSearchingCatalogue(false); }
-  };
-
-  const selectSharedCatalogueImage = (result: { id: string; name: string; image_url: string }) => {
-    setSelectedCatalogueProduct({ id: result.id, name: result.name, image_url: result.image_url });
-    setImageFiles([]); setImageFile(null); setExistingImageUrls([]);
-    setImageUrl(result.image_url);
-    setSelectedImageSource({ source: "Rivo Shared Catalogue", sourceUrl: result.image_url, license: "Existing approved Rivo catalogue image" });
-    setIsImageError(false);
-    setImageSearchMessage(`Selected the existing Rivo catalogue image for ${result.name}. The vendor listing will link to this master product.`);
-  };
-
-  const searchProductImages = async () => {
-    const query = (imageSearchQuery || form.name).trim();
-    if (!query) {
-      setImageSearchMessage("Enter a product name first.");
-      return;
-    }
-
-    setIsSearchingImages(true);
-    setImageSearchMessage("Searching product catalogs and open image collections…");
-    setImageSearchResults([]);
-
-    const catalogs = [
-      { name: "Open Food Facts", base: "https://world.openfoodfacts.org" },
-      { name: "Open Products Facts", base: "https://world.openproductsfacts.org" },
-      { name: "Open Beauty Facts", base: "https://world.openbeautyfacts.org" },
-      { name: "Open Pet Food Facts", base: "https://world.openpetfoodfacts.org" }
-    ];
-    const fields = "product_name,product_name_en,brands,code,image_front_url,image_url";
-
-    const searchCatalog = async (catalog: { name: string; base: string }) => {
-      const endpoints = [
-        `${catalog.base}/api/v2/search?${new URLSearchParams({ search_terms: query, page_size: "12", fields }).toString()}`,
-        `${catalog.base}/cgi/search.pl?${new URLSearchParams({ search_terms: query, search_simple: "1", action: "process", json: "1", page_size: "12", fields }).toString()}`
-      ];
-      for (const endpoint of endpoints) {
-        try {
-          const controller = new AbortController();
-          const timeoutId = window.setTimeout(() => controller.abort(), 6000);
-          let response: Response;
-          try {
-            response = await fetch(endpoint, { headers: { Accept: "application/json" }, signal: controller.signal });
-          } finally {
-            window.clearTimeout(timeoutId);
-          }
-          if (!response.ok) continue;
-          const data = await response.json();
-          const products = Array.isArray(data.products) ? data.products : [];
-          const results = products.map((item: any) => ({
-            name: String(item.product_name || item.product_name_en || "").trim(),
-            brand: String(item.brands || "").trim(),
-            image: String(item.image_front_url || item.image_url || "").trim(),
-            barcode: String(item.code || "").trim(),
-            source: catalog.name,
-            sourceUrl: item.code ? `https://world.openfoodfacts.org/product/${encodeURIComponent(String(item.code))}` : catalog.base
-          })).filter((item: any) => item.name && (item.image.startsWith("https://") || item.image.startsWith("http://")));
-          if (results.length) return results;
-        } catch {
-          // Try the next endpoint/catalog rather than failing the entire search.
-        }
-      }
-      return [];
-    };
-
-    const searchCommons = async () => {
-      const params = new URLSearchParams({
-        action: "query",
-        generator: "search",
-        gsrsearch: `${query} product packaging`,
-        gsrnamespace: "6",
-        gsrlimit: "20",
-        prop: "imageinfo",
-        iiprop: "url|extmetadata",
-        iiurlwidth: "500",
-        format: "json",
-        origin: "*"
-      });
-      const controller = new AbortController();
-      const timeoutId = window.setTimeout(() => controller.abort(), 8000);
-      try {
-        const response = await fetch(`https://commons.wikimedia.org/w/api.php?${params.toString()}`, {
-          headers: { Accept: "application/json" },
-          signal: controller.signal
-        });
-        if (!response.ok) return [];
-        const data = await response.json();
-        return Object.values(data.query?.pages || {}).map((page: any) => {
-          const info = page.imageinfo?.[0];
-          const meta = info?.extmetadata || {};
-          const plain = (value: any) => String(value?.value || "").replace(/<[^>]*>/g, "").trim();
-          return {
-            name: String(page.title || "").replace(/^File:/, "").replace(/_/g, " "),
-            brand: "",
-            image: String(info?.thumburl || info?.url || ""),
-            barcode: "",
-            source: "Wikimedia Commons",
-            sourceUrl: String(info?.descriptionurl || `https://commons.wikimedia.org/wiki/${encodeURIComponent(page.title || "")}`),
-            license: [plain(meta.LicenseShortName), plain(meta.Artist)].filter(Boolean).join(" · ")
-          };
-        }).filter((item: any) => item.name && (item.image.startsWith("https://") || item.image.startsWith("http://")));
-      } catch {
-        return [];
-      } finally {
-        window.clearTimeout(timeoutId);
-      }
-    };
-
-    const searchOpenverse = async () => {
-      const params = new URLSearchParams({
-        q: query,
-        page_size: "20",
-        mature: "false",
-        fields: "title,creator,creator_url,license,license_version,foreign_landing_url,thumbnail, url"
-      });
-      const controller = new AbortController();
-      const timeoutId = window.setTimeout(() => controller.abort(), 8000);
-      try {
-        const response = await fetch(`https://api.openverse.org/v1/images/?${params.toString()}`, {
-          headers: { Accept: "application/json" },
-          signal: controller.signal
-        });
-        if (!response.ok) return [];
-        const data = await response.json();
-        return (Array.isArray(data.results) ? data.results : []).map((item: any) => ({
-          name: String(item.title || query).trim(),
-          brand: String(item.creator || "").trim(),
-          image: String(item.thumbnail || item.url || "").trim(),
-          barcode: "",
-          source: "Openverse",
-          sourceUrl: String(item.foreign_landing_url || item.url || ""),
-          license: [String(item.license || "").toUpperCase(), String(item.license_version || ""), item.creator ? `by ${item.creator}` : ""].filter(Boolean).join(" · ")
-        })).filter((item: any) => item.name && (item.image.startsWith("https://") || item.image.startsWith("http://")));
-      } catch {
-        return [];
-      } finally {
-        window.clearTimeout(timeoutId);
-      }
-    };
-
-    try {
-      // Search catalogs and open-licensed image sources together; users can select an image in this form.
-      const catalogPromise = Promise.all(catalogs.map(searchCatalog)).then(groups => groups.flat());
-      const [catalogResults, commonsResults, openverseResults] = await Promise.all([
-        catalogPromise,
-        searchCommons(),
-        searchOpenverse()
-      ]);
-      const seen = new Set<string>();
-      const combined = [...catalogResults, ...commonsResults, ...openverseResults].filter((item: any) => {
-        const key = item.image.split("?")[0];
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      }).slice(0, 24);
-
-      setImageSearchResults(combined);
-      setImageSearchMessage(
-        combined.length
-          ? `Found ${combined.length} image options. Select an image here to preview it, then save the product; check the source and license before use.`
-          : "No images were returned by the available sources. Try a shorter query, paste a direct image URL, or upload a photo."
-      );
-    } catch (error) {
-      console.error("Product image search failed:", error);
-      setImageSearchMessage("Image search could not finish. Try again, search the web, paste a direct image URL, or upload a photo.");
-    } finally {
-      setIsSearchingImages(false);
-    }
-  };
-
-  const selectCatalogImage = (result: { name: string; brand: string; image: string; barcode: string; source?: string; sourceUrl?: string; license?: string }) => {
-    setImageFiles([]);
-    setImageFile(null);
-    setExistingImageUrls([]);
-    setImageUrl(result.image);
-    setSelectedImageSource({ source: result.source || "External image", sourceUrl: result.sourceUrl || result.image, license: (result as any).license || "" });
-    setIsImageError(false);
-    if (result.barcode && !form.barcode.trim()) handleField("barcode", result.barcode);
-    setImageSearchMessage(`Selected image for ${result.name}${result.source ? ` · ${result.source}` : ""}. Save the product to keep it.`);
-  };
-
   const handleField = (key: string, value: string) => {
     setForm(current => ({ ...current, [key]: value }));
   };
@@ -437,7 +201,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
       return;
     }
     setExistingImageUrls([]);
-    setSelectedImageSource(null);
+   
     setImageFiles(selected);
     setImageFile(selected[0]);
     setImageUrl(URL.createObjectURL(selected[0]));
@@ -475,18 +239,13 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
     setImageFile(null);
     setImageFiles([]);
     setExistingImageUrls([]);
-    setSelectedImageSource(null);
+   
     setIsImageError(false);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
-  /**
-   * Keep each vendor's own gallery on products.image_url. A database trigger
-   * mirrors valid listing image URLs into the linked master product gallery,
-   * and makes the shared primary image available to listings without images.
-   */
-  // Link the vendor listing to the shared master catalogue. The database
-  // trigger handles shared image synchronization after the master link exists.
+  // Link the vendor listing to the shared master catalogue. Product identity
+  // is shared; vendor images remain private overrides on the vendor listing.
   const resolveUniversalProduct = async (productId: string): Promise<string | null> => {
     const { error } = await supabase.rpc("resolve_product_master", {
       p_product_id: productId
@@ -633,14 +392,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
         savedProductId = insertedProduct.id;
       }
 
-      const universalProductId = selectedCatalogueProduct?.id || await resolveUniversalProduct(savedProductId);
-      if (selectedCatalogueProduct?.id) {
-        const { error: catalogueLinkError } = await supabase.from("products").update({
-          universal_product_id: selectedCatalogueProduct.id,
-          ...(imageFiles.length === 0 && retainedImageUrls.length === 0 ? { image_url: selectedCatalogueProduct.image_url } : {})
-        }).eq("id", savedProductId);
-        if (catalogueLinkError) throw new Error(`Product saved, but shared catalogue image linking failed: ${catalogueLinkError.message}`);
-      }
+      const universalProductId = await resolveUniversalProduct(savedProductId);
 
       let uploadedVendorImageUrls: string[] = [];
       if (imageFiles.length > 0) {
@@ -670,94 +422,36 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
         setImageUrl(uploadedVendorImageUrls[0] || "");
       }
 
-      // The database trigger has already mirrored listing images into the shared
-      // gallery. This idempotent client-side path remains as a fast path for
-      // Rivo-hosted files; the physical files are stored only once.
-      if (universalProductId) {
-        try {
-          const { data: sharedRows, error: sharedReadError } = await supabase
+      // A vendor photo is an override for this vendor only. When no override
+      // exists, copy the approved shared default URL onto this listing so the
+      // Customer App can render it without duplicating the image file.
+      const hasVendorOverride = uploadedVendorImageUrls.length > 0 || retainedImageUrls.length > 0;
+      if (universalProductId && !hasVendorOverride) {
+        const { data: master, error: masterError } = await supabase
+          .from("universal_products")
+          .select("image_url")
+          .eq("id", universalProductId)
+          .maybeSingle();
+        if (masterError) throw masterError;
+        let defaultImage = typeof master?.image_url === "string" ? master.image_url.trim() : "";
+        if (!defaultImage) {
+          const { data: gallery, error: galleryError } = await supabase
             .from("universal_product_images")
-            .select("image_url, is_primary, created_at")
+            .select("image_url")
             .eq("universal_product_id", universalProductId)
             .order("is_primary", { ascending: false })
-            .order("created_at", { ascending: true });
-
-          if (sharedReadError) throw sharedReadError;
-
-          const currentSharedRows = sharedRows || [];
-          const currentSharedUrls = currentSharedRows
-            .map((row: any) => String(row.image_url || "").trim())
-            .filter((url: string) => url.startsWith("https://") || url.startsWith("http://"));
-
-          const vendorHasImages = imageFiles.length > 0
-            ? uploadedVendorImageUrls.length > 0
-            : retainedImageUrls.length > 0;
-
-          // Only share files uploaded into Rivo's own product-images bucket.
-          // External catalogue/manual URLs remain vendor-specific unless separately approved.
-          const candidateUrls = (imageFiles.length > 0
-            ? uploadedVendorImageUrls
-            : retainedImageUrls
-          ).filter(url => url.includes(`/object/public/product-images/vendor-products/${vendor.id}/${savedProductId}/`));
-
-          const newSharedUrls = candidateUrls.filter(
-            (url, index) =>
-              (url.startsWith("https://") || url.startsWith("http://")) &&
-              !currentSharedUrls.includes(url) &&
-              candidateUrls.indexOf(url) === index
-          );
-
-          const slotsAvailable = Math.max(0, 5 - currentSharedRows.length);
-          const urlsToShare = newSharedUrls.slice(0, slotsAvailable);
-
-          if (urlsToShare.length > 0) {
-            const hasPrimary = currentSharedRows.some((row: any) => row.is_primary === true);
-            const { error: sharedInsertError } = await supabase
-              .from("universal_product_images")
-              .insert(urlsToShare.map((url, index) => ({
-                universal_product_id: universalProductId,
-                image_url: url,
-                is_primary: !hasPrimary && index === 0,
-                source: "vendor",
-                created_by: authData.user.id
-              })));
-
-            if (sharedInsertError) throw sharedInsertError;
-          }
-
-          // When a vendor has not supplied an image, reuse the shared URLs.
-          // This stores only references in products.image_url, not duplicate files.
-          if (!vendorHasImages) {
-            const { data: universalProductData, error: universalReadError } = await supabase
-              .from("universal_products")
-              .select("image_url")
-              .eq("id", universalProductId)
-              .maybeSingle();
-
-            if (universalReadError) throw universalReadError;
-
-            const refreshedUrls = [
-              ...currentSharedUrls,
-              ...urlsToShare
-            ].filter((url, index, all) => all.indexOf(url) === index);
-
-            const fallbackUrl = refreshedUrls.length
-              ? JSON.stringify(refreshedUrls.slice(0, 5))
-              : universalProductData?.image_url || null;
-
-            if (fallbackUrl) {
-              const { error: fallbackUpdateError } = await supabase
-                .from("products")
-                .update({ image_url: fallbackUrl })
-                .eq("id", savedProductId);
-              if (fallbackUpdateError) throw fallbackUpdateError;
-            }
-          }
-        } catch (sharedImageError: any) {
-          // Product data and the vendor upload remain saved if publishing the
-          // optional shared reference fails. Log clearly for follow-up.
-          console.error("Product saved, but shared image reuse could not be updated:", sharedImageError);
-          alert("Product saved, but its image could not be added to the shared catalogue. Edit and save the product again to retry.");
+            .order("created_at", { ascending: true })
+            .limit(1);
+          if (galleryError) throw galleryError;
+          defaultImage = typeof gallery?.[0]?.image_url === "string" ? gallery[0].image_url.trim() : "";
+        }
+        if (/^https?:\/\//i.test(defaultImage)) {
+          const { error: fallbackError } = await supabase
+            .from("products")
+            .update({ image_url: defaultImage })
+            .eq("id", savedProductId)
+            .eq("vendor_id", vendor.id);
+          if (fallbackError) throw fallbackError;
         }
       }
 
@@ -905,7 +599,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
 
         <div className="space-y-4">
           <div className="bg-card border border-border rounded-xl p-4 shadow-sm space-y-3">
-            <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-2"><Upload className="w-4 h-4 text-[#10B981]" />Product Media</h3>
+            <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-2"><Upload className="w-4 h-4 text-[#10B981]" />Optional Vendor Photo</h3>
             <input type="file" ref={fileInputRef} onChange={handleFileChange} multiple accept="image/jpeg, image/jpg, image/png, image/webp" className="hidden" />
 
             {imageUrl && !isImageError ? (
@@ -946,74 +640,12 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
               </div>
             )}
 
-            <div className="border-t border-border pt-3 space-y-2">
-              <label className="block text-[10px] font-semibold uppercase tracking-wider text-emerald-700">Choose from Rivo shared catalogue</label>
-              <div className="flex gap-2">
-                <input type="search" value={catalogueSearchQuery} onChange={e => setCatalogueSearchQuery(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); void searchSharedCatalogueImages(); } }} placeholder={form.name || "Search product name, brand or RC code"} className="min-w-0 flex-1 h-9 px-3 text-xs border border-border rounded-lg bg-background focus:outline-none focus:border-[#10B981]" />
-                <button type="button" onClick={() => void searchSharedCatalogueImages()} disabled={isSearchingCatalogue} className="h-9 px-3 rounded-lg bg-[#10B981] hover:bg-[#059669] text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50">{isSearchingCatalogue ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />} Search</button>
-              </div>
-              <p className="text-[10px] text-muted-foreground">Searches Rivo's existing image-bearing master products. Selecting one links your listing to that shared product and uses its image as the default. Your own uploaded images remain separate.</p>
-              {selectedCatalogueProduct && <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-xs text-emerald-800"><img src={selectedCatalogueProduct.image_url} alt="" className="h-10 w-10 rounded object-contain bg-white" /><span className="min-w-0 flex-1">Selected: <strong>{selectedCatalogueProduct.name}</strong></span><button type="button" onClick={() => { setSelectedCatalogueProduct(null); setImageUrl(""); setSelectedImageSource(null); }} className="rounded px-2 py-1 hover:bg-emerald-100">Remove</button></div>}
-              {catalogueImageResults.length > 0 && <div className="grid grid-cols-2 gap-2 max-h-64 overflow-y-auto">{catalogueImageResults.map(result => <button type="button" key={result.id} onClick={() => selectSharedCatalogueImage(result)} className={`rounded-lg border p-2 text-left hover:border-emerald-400 ${selectedCatalogueProduct?.id === result.id ? "border-emerald-500 bg-emerald-50" : "border-border"}`}><img src={result.image_url} alt={result.name} loading="lazy" className="h-24 w-full rounded bg-white object-contain" /><span className="mt-1 block text-xs font-semibold line-clamp-2">{result.name}</span><span className="block text-[10px] text-muted-foreground">{result.brand || "Unbranded"} · {result.source_catalogue_id || "Rivo catalogue"}</span></button>)}</div>}
-            </div>
-
-            <div className="border-t border-border pt-3 space-y-2">
-              <label className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Find a packaged product image</label>
-              <div className="flex gap-2">
-                <input
-                  type="search"
-                  value={imageSearchQuery}
-                  onChange={(e) => setImageSearchQuery(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void searchProductImages(); } }}
-                  placeholder={form.name || "Search product name or brand"}
-                  className="min-w-0 flex-1 h-9 px-3 text-xs border border-border rounded-lg bg-background focus:outline-none focus:border-[#10B981]"
-                  aria-label="Search product image catalog"
-                />
-                <button type="button" onClick={() => void searchProductImages()} disabled={isSearchingImages} className="h-9 px-3 rounded-lg bg-[#10B981] hover:bg-[#059669] text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50">
-                  {isSearchingImages ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
-                  Search
-                </button>
-              </div>
-              <p className="text-[10px] leading-relaxed text-muted-foreground">Searches product catalogs, Wikimedia Commons, and Openverse for broader categories. Catalog coverage varies; check the exact product and usage rights before saving an image.</p>
-              <div className="flex gap-2">
-                <button type="button" onClick={() => window.open(`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(imageSearchQuery || form.name)}`, "_blank", "noopener,noreferrer")} className="h-8 px-3 rounded-lg border border-border text-[10px] font-semibold flex items-center gap-1.5 hover:bg-muted">
-                  Google Images <ExternalLink className="w-3 h-3" />
-                </button>
-              </div>
-              <div className="flex gap-2">
-                <input type="url" value={manualImageUrl} onChange={(e) => setManualImageUrl(e.target.value)} placeholder="Paste direct image URL (https://…)" className="min-w-0 flex-1 h-8 px-2 text-[10px] border border-border rounded-lg bg-background" aria-label="Direct product image URL" />
-                <button type="button" onClick={() => {
-                  const url = manualImageUrl.trim();
-                  if (!/^https?:\/\//i.test(url)) {
-                    setImageSearchMessage("Paste a valid direct image URL beginning with https:// or http://.");
-                    return;
-                  }
-                  setImageFiles([]);
-                  setImageFile(null);
-                  setExistingImageUrls([]);
-                  setImageUrl(url);
-                  setIsImageError(false);
-                  setImageSearchMessage("Image URL selected. Check the preview, then save the product.");
-                }} className="h-8 px-3 rounded-lg bg-slate-800 text-white text-[10px] font-semibold">Use URL</button>
-              </div>
-              {imageSearchMessage && <p role="status" className="text-[10px] leading-relaxed text-muted-foreground">{imageSearchMessage}</p>}
-              {imageSearchResults.length > 0 && (
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
-                  {imageSearchResults.map((result, index) => (
-                    <div key={`${result.source || "catalog"}-${result.barcode}-${result.image}-${index}`} className={`rounded-lg border p-2 transition-colors ${imageUrl === result.image ? "border-[#10B981] bg-[#10B981]/5" : "border-border"}`}>
-                      <button type="button" onClick={() => selectCatalogImage(result)} className="w-full text-left">
-                        <img src={result.image} alt={result.name} loading="lazy" className="w-full h-24 rounded-md object-contain bg-white" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />
-                        <span className="mt-1 block text-[10px] font-semibold leading-snug text-foreground line-clamp-2">{result.name}</span>
-                        {result.brand && <span className="mt-0.5 block text-[9px] text-muted-foreground line-clamp-1">{result.brand}</span>}
-                        {result.source && <span className="mt-1 block text-[9px] text-muted-foreground line-clamp-1">{result.source}</span>}
-                        {result.license && <span className="mt-0.5 block text-[8px] text-muted-foreground line-clamp-2">{result.license}</span>}
-                        <span className="mt-2 flex items-center gap-1 text-[9px] font-semibold text-[#059669]">Use image</span>
-                      </button>
-                      {result.sourceUrl && <a href={result.sourceUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-[9px] text-muted-foreground underline">Source <ExternalLink className="w-2.5 h-2.5" /></a>}
-                    </div>
-                  ))}
-                </div>
-              )}
+            <div className="border-t border-border pt-3">
+              <p className="text-[10px] leading-relaxed text-muted-foreground">
+                This photo is optional and is shown as this vendor's own product image. If you leave it empty,
+                RivoCity uses the approved shared product image when one is available. Your photo is never
+                added to the shared product catalogue.
+              </p>
             </div>
           </div>
 
