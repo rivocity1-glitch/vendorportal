@@ -122,7 +122,7 @@ BEGIN
       AND (v_unit IS NULL OR lower(trim(coalesce(up.unit,''))) = lower(trim(v_unit)))
     ORDER BY up.created_at LIMIT 1;
   END IF;
-  IF v_universal_id IS NULL THEN
+  IF v_universal_id IS NULL AND v_barcode IS NULL THEN
     SELECT id INTO v_universal_id FROM public.universal_products up
     WHERE lower(trim(up.name)) = lower(v_name)
       AND lower(trim(coalesce(up.brand,''))) = lower(coalesce(v_brand,''))
@@ -167,10 +167,18 @@ BEGIN
   SELECT * INTO v_existing FROM public.products
   WHERE vendor_id = v_vendor_id
     AND (
-      (v_barcode IS NOT NULL AND barcode = v_barcode)
+      (v_barcode IS NOT NULL AND barcode = v_barcode
+        AND lower(trim(coalesce(brand,''))) = lower(coalesce(v_brand,''))
+        AND ((v_weight IS NULL AND nullif(trim(coalesce(weight,'')), '') IS NULL)
+          OR (v_weight IS NOT NULL AND regexp_replace(lower(trim(coalesce(weight,''))), '\s+', '', 'g') = regexp_replace(lower(trim(v_weight)), '\s+', '', 'g')))
+        AND (v_unit IS NULL OR lower(trim(coalesce(unit,''))) = lower(trim(v_unit))))
       OR (v_sku IS NOT NULL AND sku = v_sku)
-      OR (lower(trim(name)) = lower(v_name)
-          AND lower(trim(coalesce(brand,''))) = lower(coalesce(v_brand,'')))
+      OR (v_barcode IS NULL AND v_sku IS NULL
+          AND lower(trim(name)) = lower(v_name)
+          AND lower(trim(coalesce(brand,''))) = lower(coalesce(v_brand,''))
+          AND ((v_weight IS NULL AND nullif(trim(coalesce(weight,'')), '') IS NULL)
+            OR (v_weight IS NOT NULL AND regexp_replace(lower(trim(coalesce(weight,''))), '\s+', '', 'g') = regexp_replace(lower(trim(v_weight)), '\s+', '', 'g')))
+          AND (v_unit IS NULL OR lower(trim(coalesce(unit,''))) = lower(trim(v_unit))))
     )
   ORDER BY created_at
   LIMIT 1;
