@@ -98,6 +98,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
 
   const [form, setForm] = useState({
     name: "",
+    brand: "",
     category_id: "",
     price: "",
     cost_price: "",
@@ -124,7 +125,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
     let cancelled = false;
     const hydrateProduct = async () => {
       if (!product?.id) {
-        setForm({ name: "", category_id: "", price: "", cost_price: "", mrp: "", gst_slab: "5", batch_number: "", expiry_date: "", weightValue: "", weightUnit: "Pcs", description: "", stock: "", sku: "", barcode: "", is_exclusive: false, allow_loose_quantity: false, loose_min_quantity: "100", loose_max_quantity: "5000", loose_step_quantity: "100", loose_unit: "Pcs" });
+        setForm({ name: "", brand: "", category_id: "", price: "", cost_price: "", mrp: "", gst_slab: "5", batch_number: "", expiry_date: "", weightValue: "", weightUnit: "Pcs", description: "", stock: "", sku: "", barcode: "", is_exclusive: false, allow_loose_quantity: false, loose_min_quantity: "100", loose_max_quantity: "5000", loose_step_quantity: "100", loose_unit: "Pcs" });
         setImageUrl("");
         setImageFiles([]);
         setImageFile(null);
@@ -175,7 +176,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
       if (cancelled) return;
 
       setForm({
-        name: String(product.name || ""), category_id: String(product.category_id || ""),
+        name: String(product.name || ""), brand: String(product.brand || ""), category_id: String(product.category_id || ""),
         price: product.price == null ? "" : String(product.price), cost_price: product.cost_price == null ? "" : String(product.cost_price), mrp: product.mrp == null ? "" : String(product.mrp),
         gst_slab: String(product.gst_slab ?? "5").replace(/%/g, "").trim() || "5",
         batch_number: String(product.batch_number || ""), expiry_date: product.expiry_date ? String(product.expiry_date).slice(0, 10) : "",
@@ -374,6 +375,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
 
       const productPayload = {
         name: form.name.trim(),
+        brand: form.brand.trim() || null,
         category_id: selectedCategory.id,
         price: parseFloat(form.price),
         cost_price: parseFloat(form.cost_price),
@@ -534,6 +536,10 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
             <div>
               <label className="block text-xs font-semibold text-muted-foreground mb-1 uppercase tracking-wider">Product Name *</label>
               <input type="text" required placeholder="e.g., Amul Full Cream Milk 1L" value={form.name} onChange={e => handleField("name", e.target.value)} className="w-full h-10 px-3 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-[#10B981] focus:ring-2 focus:ring-[#10B981]/10" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-muted-foreground mb-1 uppercase tracking-wider">Brand (optional)</label>
+              <input type="text" placeholder="e.g., Tata, Amul, Everest" value={form.brand} onChange={e => handleField("brand", e.target.value)} className="w-full h-10 px-3 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-[#10B981]" />
             </div>
             <div>
               <label className="block text-xs font-semibold text-muted-foreground mb-1 uppercase tracking-wider">Category *</label>
