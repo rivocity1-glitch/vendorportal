@@ -680,7 +680,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
       if (importedNames.length > 0) {
         const { data: vendorProducts, error: vendorProductsError } = await supabase
           .from("products")
-          .select("id,name,brand,weight,unit,image_url,barcode,universal_product_id")
+          .select("id,name,brand,weight,unit,image_url,barcode,sku,universal_product_id")
           .eq("vendor_id", vendor.id)
           .in("name", importedNames);
         if (vendorProductsError) {
@@ -688,15 +688,30 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         } else {
           for (const item of selectedItems) {
             const normalizeMatch = (value: unknown) => String(value || "").trim().toLowerCase().replace(/\s+/g, "");
+            const itemBarcode = item.barcode?.trim() || "";
+            const itemSku = item.sku?.trim() || "";
+            const itemWeight = item.weight || item.packSize || "";
             const matches = (vendorProducts || []).filter((row: any) => {
-              if (item.barcode?.trim()) return row.barcode === item.barcode.trim();
+              // Mirror the database identity rules. A barcode alone is not
+              // enough: brand, pack size and unit must agree as well.
+              if (itemBarcode) {
+                return normalizeMatch(row.barcode) === normalizeMatch(itemBarcode)
+                  && normalizeMatch(row.brand) === normalizeMatch(item.brand)
+                  && normalizeMatch(row.weight) === normalizeMatch(itemWeight)
+                  && normalizeMatch(row.unit) === normalizeMatch(item.unit);
+              }
+              if (itemSku) return normalizeMatch(row.sku) === normalizeMatch(itemSku);
               return normalizeMatch(row.name) === normalizeMatch(item.name)
                 && normalizeMatch(row.brand) === normalizeMatch(item.brand)
-                && normalizeMatch(row.weight) === normalizeMatch(item.weight || item.packSize)
+                && normalizeMatch(row.weight) === normalizeMatch(itemWeight)
                 && normalizeMatch(row.unit) === normalizeMatch(item.unit);
             });
-            const target = matches.find((row: any) => !row.image_url) || matches[0];
-            if (target && !target.image_url) {
+
+            // Never attach an image when legacy duplicates make the target
+            // ambiguous. The listing itself remains safely imported.
+            if (matches.length !== 1) continue;
+            const target = matches[0];
+            if (!target.image_url) {
               await attachSharedCatalogueImage(target.id, item);
             }
           }
