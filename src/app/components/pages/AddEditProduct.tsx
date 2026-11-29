@@ -481,14 +481,12 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
   };
 
   /**
-   * Keep each vendor's own gallery on products.image_url. When the shared
-   * catalogue has no image, register the vendor's first image as its initial
-   * shared primary image. Existing canonical images are never overwritten by
-   * another vendor's upload.
+   * Keep each vendor's own gallery on products.image_url. A database trigger
+   * mirrors valid listing image URLs into the linked master product gallery,
+   * and makes the shared primary image available to listings without images.
    */
-  // Link the vendor listing to the shared master catalogue. Vendor image URLs
-  // remain on the listing, while eligible Supabase product-image URLs are also
-  // referenced from the universal product's shared gallery.
+  // Link the vendor listing to the shared master catalogue. The database
+  // trigger handles shared image synchronization after the master link exists.
   const resolveUniversalProduct = async (productId: string): Promise<string | null> => {
     const { error } = await supabase.rpc("resolve_product_master", {
       p_product_id: productId
@@ -672,8 +670,9 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
         setImageUrl(uploadedVendorImageUrls[0] || "");
       }
 
-      // Publish URL references into the existing shared gallery. The physical
-      // files remain in Supabase Storage once; other vendors reuse these URLs.
+      // The database trigger has already mirrored listing images into the shared
+      // gallery. This idempotent client-side path remains as a fast path for
+      // Rivo-hosted files; the physical files are stored only once.
       if (universalProductId) {
         try {
           const { data: sharedRows, error: sharedReadError } = await supabase
