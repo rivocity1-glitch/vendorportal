@@ -699,7 +699,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
           const candidateUrls = (imageFiles.length > 0
             ? uploadedVendorImageUrls
             : retainedImageUrls
-          ).filter(url => url.includes("/object/public/product-images/"));
+          ).filter(url => url.includes(`/object/public/product-images/vendor-products/${vendor.id}/${savedProductId}/`));
 
           const newSharedUrls = candidateUrls.filter(
             (url, index) =>
