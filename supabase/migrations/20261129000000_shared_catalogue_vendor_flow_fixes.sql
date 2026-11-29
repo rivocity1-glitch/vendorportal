@@ -201,7 +201,7 @@ BEGIN
       v_price, nullif(p_product->>'costPrice','')::numeric, v_mrp, v_stock,
       coalesce(v_image, (SELECT image_url FROM public.universal_products WHERE id = v_universal_id)),
       v_status, v_barcode, v_sku, nullif(trim(p_product->>'manufacturer'),''),
-      nullif(trim(p_product->>'weight'),''), nullif(trim(p_product->>'unit'),''),
+      v_weight, v_unit,
       nullif(p_product->>'purchaseRate','')::numeric, v_price,
       coalesce(nullif(p_product->>'lowStockThreshold','')::integer,5)
     ) RETURNING id INTO v_product_id;
