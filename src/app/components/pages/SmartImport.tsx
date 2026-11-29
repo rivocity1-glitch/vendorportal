@@ -653,10 +653,43 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         lowStockThreshold: item.lowStockThreshold ?? 5
       });
 
+      // Resolve reordered/known supplier names against the shared master catalogue
+      // before importing. A match is accepted only when brand, pack size, unit and
+      // variant all match exactly; ambiguous identities remain unmatched.
+      const resolvedPayloads = await Promise.all(selectedItems.map(async item => {
+        const payload = toPayload(item);
+        if (payload.catalogProductId) return payload;
+
+        const { data: matchData, error: matchError } = await supabase.rpc(
+          "resolve_vendor_import_master",
+          {
+            p_name: payload.name,
+            p_brand: payload.brand,
+            p_pack_size: payload.weight || payload.packSize,
+            p_unit: payload.unit,
+            p_variant: payload.productVariant
+          }
+        );
+
+        if (matchError) {
+          // Alias lookup is an enhancement; do not block a normal import if
+          // the resolver is unavailable. The database import still applies
+          // its existing strict matching rules.
+          console.warn("Shared catalogue alias lookup failed:", matchError.message);
+          return payload;
+        }
+
+        const resolved = Array.isArray(matchData) ? matchData[0] : matchData;
+        if (resolved?.universal_product_id) {
+          return { ...payload, catalogProductId: resolved.universal_product_id };
+        }
+        return payload;
+      }));
+
       // Keep payloads bounded. Each batch is handled in one database transaction
       // per product, avoiding thousands of individual browser-to-database calls.
-      for (let offset = 0; offset < selectedItems.length; offset += 100) {
-        const batch = selectedItems.slice(offset, offset + 100).map(toPayload);
+      for (let offset = 0; offset < resolvedPayloads.length; offset += 100) {
+        const batch = resolvedPayloads.slice(offset, offset + 100);
         const { data, error: batchError } = await supabase.rpc("import_vendor_products_batch", {
           p_products: batch
         });
