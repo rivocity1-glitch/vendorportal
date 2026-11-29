@@ -225,7 +225,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
         if (galleryError) throw galleryError;
         for (const row of galleryRows || []) {
           const url = typeof row.image_url === "string" ? row.image_url.trim() : "";
-          if (url && /^https?:\\/\\//i.test(url) && !galleryImageByMaster.has(row.universal_product_id)) {
+          if (url && /^https?:\/\//i.test(url) && !galleryImageByMaster.has(row.universal_product_id)) {
             galleryImageByMaster.set(row.universal_product_id, url);
           }
         }
@@ -233,7 +233,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
 
       const results = masters.map((row: any) => {
         const canonicalUrl = typeof row.image_url === "string" ? row.image_url.trim() : "";
-        const imageUrl = canonicalUrl && /^https?:\\/\\//i.test(canonicalUrl)
+        const imageUrl = canonicalUrl && /^https?:\/\//i.test(canonicalUrl)
           ? canonicalUrl
           : galleryImageByMaster.get(row.id) || "";
         return { ...row, image_url: imageUrl };
