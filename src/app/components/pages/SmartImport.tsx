@@ -1211,7 +1211,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                                 "purchaseRate",
                                 "sellingPrice",
                                 "mrp"
-                              ].includes(field)
+                              ].includes(String(field))
                                 ? "number"
                                 : "text"
                             }
@@ -1230,7 +1230,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                                   "purchaseRate",
                                   "sellingPrice",
                                   "mrp"
-                                ].includes(field)
+                                ].includes(String(field))
                                   ? e.target.value === ""
                                     ? null
                                     : Number(
