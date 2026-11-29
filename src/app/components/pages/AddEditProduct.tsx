@@ -413,7 +413,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
     }
   };
 
-  const selectCatalogImage = (result: { name: string; brand: string; image: string; barcode: string; source?: string }) => {
+  const selectCatalogImage = (result: { name: string; brand: string; image: string; barcode: string; source?: string; sourceUrl?: string; license?: string }) => {
     setImageFiles([]);
     setImageFile(null);
     setExistingImageUrls([]);
