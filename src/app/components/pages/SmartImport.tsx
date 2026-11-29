@@ -680,18 +680,21 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
       if (importedNames.length > 0) {
         const { data: vendorProducts, error: vendorProductsError } = await supabase
           .from("products")
-          .select("id,name,image_url,barcode,universal_product_id")
+          .select("id,name,brand,weight,unit,image_url,barcode,universal_product_id")
           .eq("vendor_id", vendor.id)
           .in("name", importedNames);
         if (vendorProductsError) {
           console.warn("Imported products saved, but image-link verification failed:", vendorProductsError.message);
         } else {
           for (const item of selectedItems) {
-            const matches = (vendorProducts || []).filter((row: any) =>
-              item.barcode?.trim()
-                ? row.barcode === item.barcode.trim()
-                : String(row.name || "").trim().toLowerCase() === String(item.name || "").trim().toLowerCase()
-            );
+            const normalizeMatch = (value: unknown) => String(value || "").trim().toLowerCase().replace(/\s+/g, "");
+            const matches = (vendorProducts || []).filter((row: any) => {
+              if (item.barcode?.trim()) return row.barcode === item.barcode.trim();
+              return normalizeMatch(row.name) === normalizeMatch(item.name)
+                && normalizeMatch(row.brand) === normalizeMatch(item.brand)
+                && normalizeMatch(row.weight) === normalizeMatch(item.weight || item.packSize)
+                && normalizeMatch(row.unit) === normalizeMatch(item.unit);
+            });
             const target = matches.find((row: any) => !row.image_url) || matches[0];
             if (target && !target.image_url) {
               await attachSharedCatalogueImage(target.id, item);
