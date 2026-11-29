@@ -238,17 +238,20 @@ ON CONFLICT DO NOTHING;
 
 -- Populate the canonical image field from the shared primary image when empty.
 UPDATE public.universal_products up
-SET image_url = gallery.image_url,
+SET image_url = (
+      SELECT ui.image_url
+      FROM public.universal_product_images ui
+      WHERE ui.universal_product_id = up.id
+      ORDER BY ui.is_primary DESC, ui.created_at ASC
+      LIMIT 1
+    ),
     updated_at = now()
-FROM LATERAL (
-  SELECT ui.image_url
-  FROM public.universal_product_images ui
-  WHERE ui.universal_product_id = up.id
-  ORDER BY ui.is_primary DESC, ui.created_at ASC
-  LIMIT 1
-) AS gallery
-WHERE up.id IS NOT NULL
-  AND nullif(trim(up.image_url), '') IS NULL;
+WHERE nullif(trim(up.image_url), '') IS NULL
+  AND EXISTS (
+    SELECT 1
+    FROM public.universal_product_images ui
+    WHERE ui.universal_product_id = up.id
+  );
 
 -- Existing vendor listings without their own image inherit the shared primary.
 UPDATE public.products p
