@@ -4,6 +4,10 @@ import {
   Plus,
   Upload,
   Edit2,
+<<<<<<< HEAD
+=======
+  MoreVertical,
+>>>>>>> origin/main
   Loader2,
   Calendar,
   FileText,
@@ -333,7 +337,8 @@ export function Products({
           };
         });
 
-        setProductList(mapped);
+        // Listings moved from Products are retained in the vendor inventory.
+        setProductList(mapped.filter((product: any) => String(product.status || "").toLowerCase() !== "inventory"));
       }
     } catch (err) {
       console.error("Failed to query records:", err);
@@ -384,6 +389,43 @@ export function Products({
     return matchedCategory?.id;
   };
 
+<<<<<<< HEAD
+=======
+  const handleMoveToInventory = async (id: string) => {
+    const confirmation = window.confirm(
+      "Move this product out of Products and into Inventory? Its listing, stock, price and catalogue link will be retained. You can continue managing its stock in Inventory."
+    );
+
+    if (!confirmation) return;
+
+    try {
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError || !authData.user) throw authError || new Error("Vendor session not found.");
+
+      const { data: vendor, error: vendorError } = await supabase
+        .from("vendors")
+        .select("id")
+        .eq("auth_user_id", authData.user.id)
+        .single();
+      if (vendorError) throw vendorError;
+
+      const { error } = await supabase
+        .from("products")
+        .update({ status: "inventory", updated_at: new Date().toISOString() })
+        .eq("id", id)
+        .eq("vendor_id", vendor.id);
+
+      if (error) throw error;
+
+      setOpenMenu(null);
+      await fetchLiveProducts();
+    } catch (err) {
+      console.error("Could not move product to inventory:", err);
+      window.alert("Could not move this product to Inventory. No product data was deleted.");
+    }
+  };
+
+>>>>>>> origin/main
   const filtered = productList.filter((p) => {
     const query = search.trim().toLowerCase();
     const matchSearch = !query || [
@@ -708,6 +750,43 @@ export function Products({
                           </button>
                         )}
 
+<<<<<<< HEAD
+=======
+                        <div className="relative">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setOpenMenu(
+                                openMenu ===
+                                  p.id
+                                  ? null
+                                  : p.id
+                              )
+                            }
+                            className="w-7 h-7 rounded-md flex items-center justify-center text-muted-foreground hover:bg-muted"
+                          >
+                            <MoreVertical className="w-3.5 h-3.5" />
+                          </button>
+
+                          {openMenu ===
+                            p.id && (
+                            <div className="absolute right-0 mt-1 w-36 bg-card border border-border rounded-lg shadow-lg z-10 py-1">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleMoveToInventory(
+                                    p.id
+                                  )
+                                }
+                                className="w-full text-left px-3 py-1.5 text-sm text-[#EF4444] hover:bg-[#FEF2F2] font-semibold flex items-center gap-1"
+                              >
+                                <Package className="w-3.5 h-3.5" />
+                                Move to Inventory
+                              </button>
+                            </div>
+                          )}
+                        </div>
+>>>>>>> origin/main
                       </div>
                     </td>
                   </tr>

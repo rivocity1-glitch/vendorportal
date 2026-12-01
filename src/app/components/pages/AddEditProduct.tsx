@@ -264,15 +264,38 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
+<<<<<<< HEAD
   // Link the vendor listing to the shared master catalogue. Product identity
   // is shared; vendor images remain private overrides on the vendor listing.
   const resolveUniversalProduct = async (productId: string): Promise<void> => {
+=======
+  /**
+   * Keep each vendor's own gallery on products.image_url. When the shared
+   * catalogue has no image, register the vendor's first image as its initial
+   * shared primary image. Existing canonical images are never overwritten by
+   * another vendor's upload.
+   */
+  // Link the vendor listing to the shared master catalogue. Vendor image URLs
+  // remain on the listing, while eligible Supabase product-image URLs are also
+  // referenced from the universal product's shared gallery.
+  const resolveUniversalProduct = async (productId: string): Promise<string | null> => {
+>>>>>>> origin/main
     const { error } = await supabase.rpc("resolve_product_master", {
       p_product_id: productId
     });
     if (error) {
       throw new Error(`Product saved, but catalogue matching failed: ${error.message}`);
     }
+
+    const { data, error: linkError } = await supabase
+      .from("products")
+      .select("universal_product_id")
+      .eq("id", productId)
+      .single();
+    if (linkError) {
+      throw new Error(`Product saved, but its shared catalogue link could not be loaded: ${linkError.message}`);
+    }
+    return data?.universal_product_id || null;
   };
 
 
@@ -403,7 +426,11 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
         savedProductId = insertedProduct.id;
       }
 
+<<<<<<< HEAD
       await resolveUniversalProduct(savedProductId);
+=======
+      const universalProductId = await resolveUniversalProduct(savedProductId);
+>>>>>>> origin/main
 
       let uploadedVendorImageUrls: string[] = [];
       if (imageFiles.length > 0) {
@@ -433,6 +460,99 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
         setImageUrl(uploadedVendorImageUrls[0] || "");
       }
 
+<<<<<<< HEAD
+=======
+      // Publish URL references into the existing shared gallery. The physical
+      // files remain in Supabase Storage once; other vendors reuse these URLs.
+      if (universalProductId) {
+        try {
+          const { data: sharedRows, error: sharedReadError } = await supabase
+            .from("universal_product_images")
+            .select("image_url, is_primary, created_at")
+            .eq("universal_product_id", universalProductId)
+            .order("is_primary", { ascending: false })
+            .order("created_at", { ascending: true });
+
+          if (sharedReadError) throw sharedReadError;
+
+          const currentSharedRows = sharedRows || [];
+          const currentSharedUrls = currentSharedRows
+            .map((row: any) => String(row.image_url || "").trim())
+            .filter((url: string) => url.startsWith("https://") || url.startsWith("http://"));
+
+          const vendorHasImages = imageFiles.length > 0
+            ? uploadedVendorImageUrls.length > 0
+            : retainedImageUrls.length > 0;
+
+          // Only share files uploaded into Rivo's own product-images bucket.
+          // External catalogue/manual URLs remain vendor-specific unless separately approved.
+          const candidateUrls = (imageFiles.length > 0
+            ? uploadedVendorImageUrls
+            : retainedImageUrls
+          ).filter(url => url.includes("/object/public/product-images/"));
+
+          const newSharedUrls = candidateUrls.filter(
+            (url, index) =>
+              (url.startsWith("https://") || url.startsWith("http://")) &&
+              !currentSharedUrls.includes(url) &&
+              candidateUrls.indexOf(url) === index
+          );
+
+          const slotsAvailable = Math.max(0, 5 - currentSharedRows.length);
+          const urlsToShare = newSharedUrls.slice(0, slotsAvailable);
+
+          if (urlsToShare.length > 0) {
+            const hasPrimary = currentSharedRows.some((row: any) => row.is_primary === true);
+            const { error: sharedInsertError } = await supabase
+              .from("universal_product_images")
+              .insert(urlsToShare.map((url, index) => ({
+                universal_product_id: universalProductId,
+                image_url: url,
+                is_primary: !hasPrimary && index === 0,
+                source: "vendor",
+                created_by: authData.user.id
+              })));
+
+            if (sharedInsertError) throw sharedInsertError;
+          }
+
+          // When a vendor has not supplied an image, reuse the shared URLs.
+          // This stores only references in products.image_url, not duplicate files.
+          if (!vendorHasImages) {
+            const { data: universalProductData, error: universalReadError } = await supabase
+              .from("universal_products")
+              .select("image_url")
+              .eq("id", universalProductId)
+              .maybeSingle();
+
+            if (universalReadError) throw universalReadError;
+
+            const refreshedUrls = [
+              ...currentSharedUrls,
+              ...urlsToShare
+            ].filter((url, index, all) => all.indexOf(url) === index);
+
+            const fallbackUrl = refreshedUrls.length
+              ? JSON.stringify(refreshedUrls.slice(0, 5))
+              : universalProductData?.image_url || null;
+
+            if (fallbackUrl) {
+              const { error: fallbackUpdateError } = await supabase
+                .from("products")
+                .update({ image_url: fallbackUrl })
+                .eq("id", savedProductId);
+              if (fallbackUpdateError) throw fallbackUpdateError;
+            }
+          }
+        } catch (sharedImageError: any) {
+          // Product data and the vendor upload remain saved if publishing the
+          // optional shared reference fails. Log clearly for follow-up.
+          console.error("Product saved, but shared image reuse could not be updated:", sharedImageError);
+          alert("Product saved, but its image could not be added to the shared catalogue. Edit and save the product again to retry.");
+        }
+      }
+
+>>>>>>> origin/main
       onNavigate("products");
     } catch (err: any) {
       console.error("Product preservation exception:", err);
