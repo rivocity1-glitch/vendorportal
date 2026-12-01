@@ -243,7 +243,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
 
       name: item.name?.trim() || "",
       brand: item.brand?.trim() || null,
-      image_url: item.imageUrl && /^https?:\/\//i.test(item.imageUrl) ? item.imageUrl : null,
+      image_url: null,
 
       description: item.description?.trim() || "",
 
