@@ -132,15 +132,16 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
 
   for (let offset = 0; offset < parsedProducts.length; offset += 500) {
     const chunk = parsedProducts.slice(offset, offset + 500);
+    const namedChunk = chunk.filter(product => Boolean(product.name?.trim()));
+    if (namedChunk.length === 0) continue;
+
     const { data: matchResponse, error: matchError } = await supabase.functions.invoke(
       'catalogue-engine-proxy',
       {
         body: {
           action: 'vendor_match_batch',
           payload: {
-            products: chunk
-              .filter(product => Boolean(product.name?.trim()))
-              .map(product => ({
+            products: namedChunk.map(product => ({
                 name: product.name!.trim(),
                 brand: product.brand || null,
                 barcode: product.barcode || null,
@@ -159,7 +160,7 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
     }
 
     const results = Array.isArray(matchResponse?.results) ? matchResponse.results : null;
-    const expected = chunk.filter(product => Boolean(product.name?.trim())).length;
+    const expected = namedChunk.length;
     if (!results || results.length !== expected) {
       throw new Error('Catalogue Engine returned an incomplete batch match response. No products were imported.');
     }
