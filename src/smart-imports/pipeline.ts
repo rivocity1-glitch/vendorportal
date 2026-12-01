@@ -115,42 +115,84 @@ export async function runImportPipeline(file: File, existingProducts: ExistingPr
 
   if (parsedProducts.length === 0) return { items: [], summary: { total: 0, newProducts: 0, existingProducts: 0, needsReview: 0 } };
 
-  const { data: categories } = await supabase.from('product_categories').select('id,name');
-  const masterRows: any[] = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await supabase.from('universal_products')
-      .select('id,name,brand,category_id,barcode,manufacturer,weight,source_catalogue_id,image_url')
-      .order('created_at', { ascending: true })
-      .range(from, from + 999);
-    if (error) throw new Error(`Could not load the shared product catalogue for matching: ${error.message}`);
-    masterRows.push(...(data || []));
-    if (!data || data.length < 1000) break;
+  // Vendor sessions are intentionally blocked from reading master catalogue
+  // rows and image URLs by the catalogue RLS policy. Resolve products through
+  // the authenticated, role-scoped Catalogue Engine proxy instead.
+  const { data: categories, error: categoriesError } = await supabase
+    .from('product_categories')
+    .select('id,name');
+  if (categoriesError) {
+    throw new Error(`Could not load product categories: ${categoriesError.message}`);
   }
-  const { data: aliasRows, error: aliasError } = await supabase
-    .from('universal_product_aliases').select('universal_product_id,alias');
-  const aliasesByMaster = new Map<string, string[]>();
-  if (!aliasError) {
-    for (const row of aliasRows || []) {
-      const list = aliasesByMaster.get(row.universal_product_id) || [];
-      list.push(row.alias);
-      aliasesByMaster.set(row.universal_product_id, list);
+
+  const engineMatches = new Map<number, {
+    productId: string;
+    confidence: number;
+    matchType: 'Exact' | 'Fuzzy' | 'None';
+  }>();
+
+  for (let offset = 0; offset < parsedProducts.length; offset += 500) {
+    const chunk = parsedProducts.slice(offset, offset + 500);
+    const { data: matchResponse, error: matchError } = await supabase.functions.invoke(
+      'catalogue-engine-proxy',
+      {
+        body: {
+          action: 'vendor_match_batch',
+          payload: {
+            products: chunk
+              .filter(product => Boolean(product.name?.trim()))
+              .map(product => ({
+                name: product.name!.trim(),
+                brand: product.brand || null,
+                barcode: product.barcode || null,
+                sku: product.sku || null,
+                weight: product.weight || product.packSize || product.unit || null
+              }))
+          }
+        }
+      }
+    );
+
+    if (matchError) {
+      throw new Error(
+        `Catalogue matching is unavailable. Please retry after the Rivo Catalogue Engine is online: ${matchError.message}`
+      );
     }
-  } else {
-    console.warn('Catalogue aliases unavailable; matching will use barcode and product names only:', aliasError.message);
+
+    const results = Array.isArray(matchResponse?.results) ? matchResponse.results : null;
+    const expected = chunk.filter(product => Boolean(product.name?.trim())).length;
+    if (!results || results.length !== expected) {
+      throw new Error('Catalogue Engine returned an incomplete batch match response. No products were imported.');
+    }
+
+    let resultIndex = 0;
+    chunk.forEach((product, localIndex) => {
+      if (!product.name?.trim()) return;
+      const result = results[resultIndex++];
+      const best = result?.best_match;
+      const decision = result?.decision;
+      const mapped = decision === 'auto_link_candidate' && best?.product_id
+        ? {
+            productId: String(best.product_id),
+            confidence: Number(best.confidence || 0),
+            matchType: 'Exact' as const
+          }
+        : decision === 'admin_review' && best?.product_id
+          ? {
+              productId: String(best.product_id),
+              confidence: Number(best.confidence || 0),
+              matchType: 'Fuzzy' as const
+            }
+          : { productId: '', confidence: 0, matchType: 'None' as const };
+      engineMatches.set(offset + localIndex, mapped);
+    });
   }
-  const categoryNames = new Map((categories || []).map((category: any) => [category.id, category.name]));
-  const sharedProducts: ExistingProduct[] = (masterRows || []).map((row: any) => ({
-    id: row.id,
-    name: row.name || '',
-    brand: row.brand || null,
-    category: categoryNames.get(row.category_id) || null,
-    barcode: row.barcode || null,
-    sku: null,
-    weight: row.weight || null,
-    aliases: aliasesByMaster.get(row.id) || [],
-    imageUrl: typeof row.image_url === 'string' ? row.image_url : null
-  }));
-  const sharedProductById = new Map(sharedProducts.map(product => [product.id, product]));
+
+  const reviewItems: ReviewItem[] = [];
+  let newProductsCount = 0;
+  let existingProductsCount = 0;
+  let needsReviewCount = 0;
+
   const reviewItems: ReviewItem[] = [];
   let newProductsCount = 0;
   let existingProductsCount = 0;
@@ -159,7 +201,7 @@ export async function runImportPipeline(file: File, existingProducts: ExistingPr
   for (let i = 0; i < parsedProducts.length; i++) {
     const product = parsedProducts[i];
     const categoryMatch = matchCategory(product);
-    const productMatch = matchProduct(product, [...sharedProducts, ...existingProducts]);
+    const productMatch = engineMatches.get(i) || { productId: '', confidence: 0, matchType: 'None' as const };
 
     // For CSVs, the explicit Vendor Category always wins over name-based guessing.
     const finalCategory = resolveCategoryId(product, categories, categoryMatch.categoryName);
@@ -194,7 +236,7 @@ export async function runImportPipeline(file: File, existingProducts: ExistingPr
       manufacturer: product.manufacturer ?? null,
       brand: product.brand ?? null,
       catalogProductId: product.catalogProductId ?? (productMatch.matchType === 'Exact' ? productMatch.productId : null),
-      imageUrl: product.imageUrl?.trim() || (productMatch.matchType === 'Exact' ? sharedProductById.get(productMatch.productId)?.imageUrl || null : null),
+      imageUrl: product.imageUrl?.trim() || null,
       description: product.description ?? null,
       categoryId: product.categoryId ?? null,
       verificationStatus: product.verificationStatus ?? null,
