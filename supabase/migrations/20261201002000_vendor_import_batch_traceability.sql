@@ -103,6 +103,8 @@ BEGIN
       AND ((v_weight IS NULL AND nullif(trim(coalesce(up.weight, up.pack_size, '')), '') IS NULL)
         OR (v_weight IS NOT NULL AND regexp_replace(lower(trim(coalesce(up.weight, up.pack_size, ''))), '\s+', '', 'g') = regexp_replace(lower(trim(v_weight)), '\s+', '', 'g')))
       AND (v_unit IS NULL OR lower(trim(coalesce(up.unit,''))) = lower(trim(v_unit)))
+      AND lower(trim(coalesce(up.product_variant,''))) =
+          lower(trim(coalesce(nullif(trim(p_product->>'productVariant'),''),'')))
     ORDER BY up.created_at LIMIT 1;
   END IF;
   IF v_universal_id IS NULL AND v_barcode IS NULL THEN
@@ -112,6 +114,8 @@ BEGIN
       AND ((v_weight IS NULL AND nullif(trim(coalesce(up.weight, up.pack_size, '')), '') IS NULL)
         OR (v_weight IS NOT NULL AND regexp_replace(lower(trim(coalesce(up.weight, up.pack_size, ''))), '\s+', '', 'g') = regexp_replace(lower(trim(v_weight)), '\s+', '', 'g')))
       AND (v_unit IS NULL OR lower(trim(coalesce(up.unit,''))) = lower(trim(v_unit)))
+      AND lower(trim(coalesce(up.product_variant,''))) =
+          lower(trim(coalesce(nullif(trim(p_product->>'productVariant'),''),'')))
     ORDER BY up.created_at LIMIT 1;
   END IF;
 
