@@ -44,11 +44,16 @@ function normalizeHeaderKey(header: string): string {
   if (['unit', 'uom', 'pack', 'packing', 'packsize', 'unitofmeasure', 'measurementunit'].includes(clean)) return 'unit';
   if (['lowstockthreshold', 'lowstock', 'reorderlevel', 'reorderpoint', 'minimumstock'].includes(clean)) return 'lowStockThreshold';
 
+  // Preserve PTR, PTS and net rate as separate supplier fields.
+  if (clean === 'ptr') return 'ptr';
+  if (clean === 'pts') return 'pts';
+  if (clean === 'netrate') return 'netRate';
+
   // Purchase / cost price
   if ([
     'cost', 'costprice', 'purchaseprice', 'purchaserate', 'buyrate',
-    'wholesalerate', 'rate', 'unitprice', 'buyprice', 'cp', 'ptr', 'pts',
-    'netrate', 'landingcost', 'landedcost', 'basicrate', 'vendorprice',
+    'wholesalerate', 'rate', 'unitprice', 'buyprice', 'cp',
+    'landingcost', 'landedcost', 'basicrate', 'vendorprice',
     'supplierprice', 'purchasecost', 'costperunit'
   ].includes(clean)) return 'purchasePrice';
   if (clean.startsWith('purchase') || clean.startsWith('costprice') || clean === 'ptr' || clean === 'pts') return 'purchasePrice';
