@@ -187,7 +187,7 @@ export async function parseCsvFile(file: File): Promise<ParsedProduct[]> {
           const costPrice = parseNumber(normalized.purchasePrice);
           const sellingPrice = parseNumber(normalized.sellingPrice);
           const mrp = parseNumber(normalized.mrp);
-          // Keep every named catalogue row in the review table, even when a vendor has not entered stock or pricing yet. The import pipeline marks price-less rows as Needs Review so they cannot be accidentally committed.
+          // Keep named supplier rows even when vendor selling price is absent. They can be imported as inactive offers until the vendor enters a selling price.
 
           const gst = parseNumber(normalized.gst);
           const category = String(normalized.category ?? '').trim() || null;
