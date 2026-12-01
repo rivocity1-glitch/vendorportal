@@ -592,6 +592,44 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         const payload = toPayload(item);
         if (payload.catalogProductId) return payload;
 
+        const { data: engineResult, error: engineError } = await supabase.functions.invoke(
+          "catalogue-engine-proxy",
+          {
+            body: {
+              action: "vendor_match",
+              payload: {
+                name: payload.name,
+                brand: payload.brand,
+                barcode: payload.barcode,
+                sku: payload.sku,
+                weight: payload.weight || payload.packSize
+              }
+            }
+          }
+        );
+
+        if (!engineError && engineResult) {
+          const bestMatch = engineResult.best_match;
+          if (engineResult.decision === "auto_link_candidate" && bestMatch?.product_id) {
+            return { ...payload, catalogProductId: bestMatch.product_id };
+          }
+          if (engineResult.decision === "admin_review") {
+            console.info(
+              "Catalogue Engine found a possible match requiring review:",
+              bestMatch?.name || payload.name
+            );
+          }
+          // Do not auto-link a fuzzy or conflicting match. The database import
+          // RPC retains its own strict identity checks for unmatched products.
+          return payload;
+        }
+
+        // Keep the existing resolver as a temporary fallback while the Engine
+        // endpoint is being deployed/configured in Supabase.
+        console.warn(
+          "Catalogue Engine matching unavailable; using legacy resolver:",
+          engineError?.message || "No response"
+        );
         const { data: matchData, error: matchError } = await supabase.rpc(
           "resolve_vendor_import_master",
           {
@@ -602,15 +640,10 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
             p_variant: payload.productVariant
           }
         );
-
         if (matchError) {
-          // Alias lookup is an enhancement; do not block a normal import if
-          // the resolver is unavailable. The database import still applies
-          // its existing strict matching rules.
-          console.warn("Shared catalogue alias lookup failed:", matchError.message);
+          console.warn("Legacy shared catalogue resolver failed:", matchError.message);
           return payload;
         }
-
         const resolved = Array.isArray(matchData) ? matchData[0] : matchData;
         if (resolved?.universal_product_id) {
           return { ...payload, catalogProductId: resolved.universal_product_id };
