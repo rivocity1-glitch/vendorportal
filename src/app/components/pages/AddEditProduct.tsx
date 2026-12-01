@@ -159,21 +159,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
         imageUrls = rawImages.filter((value): value is string => typeof value === "string" && /^https?:\\/\\//i.test(value));
       }
 
-      // products.image_url may contain the shared default URL for customer
-      // display. Do not mistake that shared URL for a vendor-owned override.
-      const sharedImageUrls = new Set<string>();
-      if (product.universal_product_id) {
-        const [masterResult, galleryResult] = await Promise.all([
-          supabase.from("universal_products").select("image_url").eq("id", product.universal_product_id).maybeSingle(),
-          supabase.from("universal_product_images").select("image_url").eq("universal_product_id", product.universal_product_id)
-        ]);
-        if (masterResult.data?.image_url) sharedImageUrls.add(String(masterResult.data.image_url).trim());
-        for (const row of galleryResult.data || []) {
-          if (row.image_url) sharedImageUrls.add(String(row.image_url).trim());
-        }
-      }
-      imageUrls = imageUrls.filter(url => !sharedImageUrls.has(url));
-      if (cancelled) return;
+      // Only products.image_url values owned by this vendor are loaded here.\n      // Admin's one-time legacy cleanup removes old copied master-image URLs.\n      if (cancelled) return;
 
       setForm({
         name: String(product.name || ""), brand: String(product.brand || ""), category_id: String(product.category_id || ""),
