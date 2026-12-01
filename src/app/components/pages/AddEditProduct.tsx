@@ -150,13 +150,13 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
         try {
           const parsed = JSON.parse(rawImages);
           imageUrls = Array.isArray(parsed)
-            ? parsed.filter((value): value is string => typeof value === "string" && /^https?:\\/\\//i.test(value))
+            ? parsed.filter((value): value is string => typeof value === "string" && /^https?:\/\//i.test(value))
             : [];
         } catch {
-          if (/^https?:\\/\\//i.test(rawImages.trim())) imageUrls = [rawImages.trim()];
+          if (/^https?:\/\//i.test(rawImages.trim())) imageUrls = [rawImages.trim()];
         }
       } else if (Array.isArray(rawImages)) {
-        imageUrls = rawImages.filter((value): value is string => typeof value === "string" && /^https?:\\/\\//i.test(value));
+        imageUrls = rawImages.filter((value): value is string => typeof value === "string" && /^https?:\/\//i.test(value));
       }
 
       // Only products.image_url values owned by this vendor are loaded here.
