@@ -12,7 +12,7 @@ import { supabase } from '../lib/supabase';
 import { normalizeInvoiceRow } from './fieldNormalizer';
 
 function isCsvFile(file: File): boolean {
-  const csvMimeTypes = ['text/csv', 'application/csv', 'application/vnd.ms-excel'];
+  const csvMimeTypes = ['text/csv', 'application/csv'];
   return csvMimeTypes.includes(file.type.toLowerCase()) || file.name.toLowerCase().endsWith('.csv');
 }
 
