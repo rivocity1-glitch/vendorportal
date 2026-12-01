@@ -153,7 +153,7 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
       .filter(({ product }) => Boolean(product.name?.trim()));
     if (namedChunk.length === 0) continue;
 
-    const resolved = await Promise.all(namedChunk.map(async ({ product, localIndex }) => {
+    await Promise.all(namedChunk.map(async ({ product, localIndex }) => {
       const { data, error } = await supabase.rpc('resolve_vendor_import_master', {
         p_name: product.name!.trim(),
         p_brand: product.brand || null,
@@ -174,9 +174,6 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
         ? { productId, confidence: 1, matchType: 'Exact' }
         : { productId: '', confidence: 0, matchType: 'None' });
     }));
-
-    // Await every resolver call before moving to the next chunk.
-    void resolved;
   }
 
   const reviewItems: ReviewItem[] = [];
@@ -192,11 +189,11 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
     // For CSVs, the explicit Vendor Category always wins over name-based guessing.
     const finalCategory = resolveCategoryId(product, categories, categoryMatch.categoryName);
     const finalStock = product.quantity ?? DEFAULT_IMPORT_VALUES.STOCK;
-    const hasUsablePrice = [product.sellingPrice, product.mrp, product.costPrice].some(v => v !== null && v !== undefined && Number(v) > 0);
+    const hasUsablePrice = product.sellingPrice !== null && product.sellingPrice !== undefined && Number(product.sellingPrice) > 0;
 
     let status: typeof IMPORT_STATUS[keyof typeof IMPORT_STATUS];
-    // Catalogue CSV rows may intentionally omit vendor price and stock. Keep them selectable;
-    // the database creates an inactive vendor offer until the vendor supplies both.
+    // Tabular supplier rows may omit the vendor selling price. Keep them selectable;
+    // the database creates an inactive vendor offer until the vendor supplies a selling price and stock.
     if (!product.name || (!isTabularFile(file) && !hasUsablePrice) || productMatch.matchType === 'Fuzzy') {
       status = IMPORT_STATUS.NEEDS_REVIEW;
       needsReviewCount++;
@@ -216,7 +213,7 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
       category: finalCategory,
       stock: finalStock,
       unit: product.unit ?? null,
-      packSize: product.packSize ?? product.variant ?? product.unit ?? null,
+      packSize: product.packSize ?? null,
       costPrice: product.costPrice ?? null,
       mrp: product.mrp ?? null,
       manufacturer: product.manufacturer ?? null,
