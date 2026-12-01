@@ -530,74 +530,6 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
     return changes;
   };
 
-  /**
-   * Resolve an imported vendor product to the shared catalogue and reuse its
-   * existing primary image. The image file is not copied; the vendor listing
-   * references the canonical image URL, matching the manual product flow.
-   * Image lookup is best-effort and never invalidates a successful import.
-   */
-  const attachSharedCatalogueImage = async (productId: string, item?: ReviewItem): Promise<boolean> => {
-    try {
-      // An explicit catalogue image URL is preferred when supplied by the CSV.
-      let imageUrl = typeof item?.imageUrl === "string" ? item.imageUrl.trim() : "";
-      const universalId = item?.catalogProductId?.trim() || "";
-
-      // Otherwise resolve the existing shared master and its primary image.
-      if (!imageUrl) {
-        let resolvedUniversalId = universalId;
-        if (!resolvedUniversalId) {
-          const { data: resolverData, error: resolverError } = await supabase.rpc(
-            "resolve_product_master",
-            { p_product_id: productId }
-          );
-          if (resolverError) {
-            console.warn("Shared image resolution failed:", resolverError.message);
-            return false;
-          }
-          const resolverResult = Array.isArray(resolverData) ? resolverData[0] : resolverData;
-          resolvedUniversalId = resolverResult?.universal_product_id || "";
-        }
-        if (!resolvedUniversalId) return false;
-
-        const { data: universalProduct, error: universalError } = await supabase
-          .from("universal_products")
-          .select("image_url")
-          .eq("id", resolvedUniversalId)
-          .maybeSingle();
-        if (universalError) console.warn("Could not read canonical image:", universalError.message);
-
-        imageUrl = typeof universalProduct?.image_url === "string" ? universalProduct.image_url.trim() : "";
-        if (!imageUrl) {
-          const { data: gallery, error: galleryError } = await supabase
-            .from("universal_product_images")
-            .select("image_url, is_primary, created_at")
-            .eq("universal_product_id", resolvedUniversalId)
-            .order("is_primary", { ascending: false })
-            .order("created_at", { ascending: true })
-            .limit(1);
-          if (galleryError) {
-            console.warn("Could not read shared image gallery:", galleryError.message);
-            return false;
-          }
-          imageUrl = typeof gallery?.[0]?.image_url === "string" ? gallery[0].image_url.trim() : "";
-        }
-      }
-      if (!imageUrl || !/^https?:\/\//i.test(imageUrl)) return false;
-
-      const { error: imageUpdateError } = await supabase
-        .from("products")
-        .update({ image_url: imageUrl })
-        .eq("id", productId);
-      if (imageUpdateError) {
-        console.warn("Could not attach catalogue image:", imageUpdateError.message);
-        return false;
-      }
-      return true;
-    } catch (error) {
-      console.warn("Unexpected shared image lookup error:", error);
-      return false;
-    }
-  };
   const handleImportSelected = async () => {
     const selectedItems = items.filter(item => item.selected && item.status !== "Needs Review");
     if (selectedItems.length === 0) return;
@@ -704,51 +636,6 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         totals.inactive_vendor_listings += Number(result.inactive_vendor_listings || 0);
         totals.failed += Number(result.failed || 0);
         if (Array.isArray(result.errors)) errors.push(...result.errors);
-      }
-
-      // The batch RPC creates/updates listings, but canonical image linking is
-      // completed here so an existing master image is attached even when the
-      // RPC does not persist the optional imageUrl field.
-      const importedNames = Array.from(new Set(selectedItems.map(item => item.name?.trim()).filter((name): name is string => !!name)));
-      if (importedNames.length > 0) {
-        const { data: vendorProducts, error: vendorProductsError } = await supabase
-          .from("products")
-          .select("id,name,brand,weight,unit,image_url,barcode,sku,universal_product_id")
-          .eq("vendor_id", vendor.id)
-          .in("name", importedNames);
-        if (vendorProductsError) {
-          console.warn("Imported products saved, but image-link verification failed:", vendorProductsError.message);
-        } else {
-          for (const item of selectedItems) {
-            const normalizeMatch = (value: unknown) => String(value || "").trim().toLowerCase().replace(/\s+/g, "");
-            const itemBarcode = item.barcode?.trim() || "";
-            const itemSku = item.sku?.trim() || "";
-            const itemWeight = item.weight || item.packSize || "";
-            const matches = (vendorProducts || []).filter((row: any) => {
-              // Mirror the database identity rules. A barcode alone is not
-              // enough: brand, pack size and unit must agree as well.
-              if (itemBarcode) {
-                return normalizeMatch(row.barcode) === normalizeMatch(itemBarcode)
-                  && normalizeMatch(row.brand) === normalizeMatch(item.brand)
-                  && normalizeMatch(row.weight) === normalizeMatch(itemWeight)
-                  && normalizeMatch(row.unit) === normalizeMatch(item.unit);
-              }
-              if (itemSku) return normalizeMatch(row.sku) === normalizeMatch(itemSku);
-              return normalizeMatch(row.name) === normalizeMatch(item.name)
-                && normalizeMatch(row.brand) === normalizeMatch(item.brand)
-                && normalizeMatch(row.weight) === normalizeMatch(itemWeight)
-                && normalizeMatch(row.unit) === normalizeMatch(item.unit);
-            });
-
-            // Never attach an image when legacy duplicates make the target
-            // ambiguous. The listing itself remains safely imported.
-            if (matches.length !== 1) continue;
-            const target = matches[0];
-            if (!target.image_url) {
-              await attachSharedCatalogueImage(target.id, item);
-            }
-          }
-        }
       }
 
       alert(
