@@ -20,10 +20,39 @@ function normalizeDate(value: unknown): string | null {
   return null;
 }
 
+function normalizeExpiryDate(value: unknown): string | null {
+  if (value === null || value === undefined || String(value).trim() === '') return null;
+  const input = String(value).trim();
+  const monthYear = input.match(/^(\\d{1,2})[\\/-](\\d{2,4})$/);
+  if (monthYear) {
+    const month = Number(monthYear[1]);
+    let year = Number(monthYear[2]);
+    if (year < 100) year += year >= 70 ? 1900 : 2000;
+    if (month >= 1 && month <= 12) {
+      const lastDay = new Date(year, month, 0).getDate();
+      return `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+    }
+  }
+  const monthName = input.match(/^([A-Za-z]{3,9})[-/\\s]+(\\d{2,4})$/);
+  if (monthName) {
+    const parsedMonth = Date.parse(`1 ${monthName[1]} 2000`);
+    let year = Number(monthName[2]);
+    if (year < 100) year += year >= 70 ? 1900 : 2000;
+    if (Number.isFinite(parsedMonth)) {
+      const month = new Date(parsedMonth).getMonth() + 1;
+      const lastDay = new Date(year, month, 0).getDate();
+      return `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+    }
+  }
+  return normalizeDate(input);
+}
+
 function parseNumber(value: unknown): number | null {
   if (value === null || value === undefined || String(value).trim() === '') return null;
   const cleaned = String(value).replace(/[,₹$€£%]/g, '').replace(/\s/g, '').trim();
-  const parsed = Number(cleaned);
+  const match = cleaned.match(/^-?\d+(?:\.\d+)?/);
+  if (!match) return null;
+  const parsed = Number(match[0]);
   return Number.isFinite(parsed) ? parsed : null;
 }
 
@@ -152,9 +181,15 @@ export async function parseCsvFile(file: File): Promise<ParsedProduct[]> {
             name,
             quantity,
             costPrice,
+            purchaseRate: costPrice,
+            ptr: parseNumber(normalized.ptr),
+            pts: parseNumber(normalized.pts),
+            scheme: String(normalized.scheme ?? '').trim() || null,
+            schemeDiscount: parseNumber(normalized.schemeDiscount),
+            netRate: parseNumber(normalized.netRate),
             sellingPrice,
             mrp,
-            expiry: normalizeDate(normalized.expiry),
+            expiry: normalizeExpiryDate(normalized.expiry),
             batch,
             manufacturer,
             brand,
