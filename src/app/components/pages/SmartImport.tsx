@@ -574,7 +574,8 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         purchaseRate: item.purchaseRate != null ? Number(item.purchaseRate) : null,
         mrp: item.mrp != null ? Number(item.mrp) : null,
         stock: item.stock != null ? Number(item.stock) : 0,
-        imageUrl: item.imageUrl?.trim() || null,
+        // Shared customer images are resolved by universal_product_id; vendors do not supply or manage catalogue images.
+        imageUrl: null,
         barcode: item.barcode?.trim() || null,
         sku: item.sku?.trim() || null,
         manufacturer: item.manufacturer?.trim() || null,
