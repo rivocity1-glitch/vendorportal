@@ -142,7 +142,7 @@ export async function parseXlsxFile(file: File) {
       const index = columnIndex(cell.getAttribute('r') || '');
       row[index] = readCellValue(cell, sharedStrings);
     }
-    rows.push(row.map(value => value ?? ''));
+    rows.push(Array.from({ length: row.length }, (_, index) => row[index] ?? ''));
   }
 
   let headerIndex = -1;
@@ -166,8 +166,9 @@ export async function parseXlsxFile(file: File) {
     )
   );
 
-  const csvRows = rows.slice(headerIndex).map((row, rowIndex) => {
-    const values = [...row];
+  const maxColumns = Math.max(...rows.map(row => row.length));
+  const csvRows = rows.map((row, rowIndex) => {
+    const values = Array.from({ length: maxColumns }, (_, index) => row[index] ?? '');
     if (rowIndex > 0) {
       for (const index of dateColumnIndexes) {
         const value = values[index];
