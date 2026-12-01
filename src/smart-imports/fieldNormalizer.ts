@@ -62,12 +62,12 @@ function normalizeHeaderKey(header: string): string {
   if ([
     'price', 'priceinr', 'pricers', 'sellingprice', 'sellingrate',
     'sellprice', 'retailprice', 'sp', 'unitretailprice', 'salesprice',
-    'saleprice', 'unit selling price', 'mrpvalue'
+    'saleprice', 'unit selling price'
   ].includes(clean)) return 'sellingPrice';
   if (clean.startsWith('selling') || clean.startsWith('retail') || clean.startsWith('saleprice')) return 'sellingPrice';
 
   // MRP is separate from selling price
-  if (['mrp', 'maximumretailprice', 'maxretailprice', 'listprice', 'markedprice'].includes(clean) || clean.startsWith('mrp')) return 'mrp';
+  if (['mrp', 'mrpvalue', 'maximumretailprice', 'maxretailprice', 'listprice', 'markedprice'].includes(clean) || clean.startsWith('mrp')) return 'mrp';
 
   if (['scheme', 'schemepct', 'sch'].includes(clean)) return 'scheme';
   if (['schemedisc', 'schemediscount'].includes(clean)) return 'schemeDiscount';
