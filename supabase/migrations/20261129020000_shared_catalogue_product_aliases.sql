@@ -37,6 +37,39 @@ CREATE TABLE IF NOT EXISTS public.universal_product_aliases (
   )
 );
 
+-- Older deployments already have a required `alias` column. Keep it in sync
+-- with `alias_name` so this migration works on both old and fresh databases.
+ALTER TABLE public.universal_product_aliases
+  ADD COLUMN IF NOT EXISTS alias text;
+
+CREATE OR REPLACE FUNCTION public.sync_universal_product_alias_columns()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public
+AS $
+BEGIN
+  NEW.alias_name := coalesce(nullif(trim(NEW.alias_name), ''), nullif(trim(NEW.alias), ''));
+  NEW.alias := coalesce(nullif(trim(NEW.alias_name), ''), nullif(trim(NEW.alias), ''));
+  NEW.normalized_alias := public.rivocity_normalize_product_name(NEW.alias_name);
+  RETURN NEW;
+END;
+$;
+
+DROP TRIGGER IF EXISTS sync_universal_product_alias_columns_trigger
+ON public.universal_product_aliases;
+
+CREATE TRIGGER sync_universal_product_alias_columns_trigger
+BEFORE INSERT OR UPDATE ON public.universal_product_aliases
+FOR EACH ROW EXECUTE FUNCTION public.sync_universal_product_alias_columns();
+
+UPDATE public.universal_product_aliases
+SET alias_name = coalesce(nullif(trim(alias_name), ''), alias),
+    alias = coalesce(nullif(trim(alias_name), ''), alias),
+    normalized_alias = public.rivocity_normalize_product_name(coalesce(nullif(trim(alias_name), ''), alias))
+WHERE alias_name IS NULL OR trim(alias_name) = ''
+   OR alias IS NULL OR trim(alias) = ''
+   OR normalized_alias IS NULL OR trim(normalized_alias) = '';
+
 CREATE INDEX IF NOT EXISTS universal_product_aliases_match_idx
 ON public.universal_product_aliases (
   normalized_alias, brand_normalized, pack_normalized,
@@ -44,10 +77,10 @@ ON public.universal_product_aliases (
 );
 
 ALTER TABLE public.universal_product_aliases ENABLE ROW LEVEL SECURITY;
-GRANT SELECT ON public.universal_product_aliases TO authenticated;
+-- Vendors must not query the shared alias table directly. The SECURITY DEFINER
+-- resolver below returns only a unique master ID and match method.
 DROP POLICY IF EXISTS "Authenticated users can read product aliases" ON public.universal_product_aliases;
-CREATE POLICY "Authenticated users can read product aliases"
-ON public.universal_product_aliases FOR SELECT TO authenticated USING (true);
+REVOKE ALL ON TABLE public.universal_product_aliases FROM anon, authenticated;
 
 -- Resolve only when the full identity matches and exactly one master product qualifies.
 CREATE OR REPLACE FUNCTION public.resolve_vendor_import_master(
@@ -73,6 +106,12 @@ DECLARE
   v_match_count integer;
   v_method text;
 BEGIN
+  IF auth.uid() IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.vendors v WHERE v.auth_user_id = auth.uid()
+  ) THEN
+    RAISE EXCEPTION 'Authenticated user is not linked to a vendor';
+  END IF;
+
   IF v_name_key = '' THEN RETURN; END IF;
 
   WITH candidates AS (
