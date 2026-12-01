@@ -126,7 +126,24 @@ export async function parseCsvFile(file: File): Promise<ParsedProduct[]> {
 
         // Re-serialise only after delimiter detection and header-row selection;
         // Papa.unparse safely quotes values containing commas or quotes.
-        const csvFromHeader = Papa.unparse(rawRows.slice(headerRowIndex));
+        const headerWidth = rawRows[headerRowIndex]?.length ?? 0;
+        if (headerWidth === 0) {
+          throw new Error('The detected CSV header row is empty.');
+        }
+
+        const selectedRows = rawRows.slice(headerRowIndex).map((row, rowIndex) => {
+          const extraValues = row.slice(headerWidth).filter(value =>
+            value !== null && value !== undefined && String(value).trim() !== ''
+          );
+          if (extraValues.length > 0) {
+            throw new Error(
+              `CSV row ${headerRowIndex + rowIndex + 1} contains more columns than the header. Check the supplier file for an extra delimiter.`
+            );
+          }
+          return Array.from({ length: headerWidth }, (_, columnIndex) => row[columnIndex] ?? '');
+        });
+
+        const csvFromHeader = Papa.unparse(selectedRows);
         const parsed = Papa.parse<Record<string, unknown>>(csvFromHeader, {
           header: true,
           skipEmptyLines: 'greedy',
@@ -178,7 +195,7 @@ export async function parseCsvFile(file: File): Promise<ParsedProduct[]> {
           const subcategory = isLegacyRivoLayout ? null : (String(normalized.subcategory ?? '').trim() || null);
           const variant = String(normalized.variant ?? '').trim() || null;
           const productDescription = String(normalized.description ?? '').trim() || null;
-          const packSize = String(normalized.packSize ?? normalized.unit ?? '').trim() || null;
+          const packSize = String(normalized.packSize ?? '').trim() || null;
           const categoryId = String(normalized.categoryId ?? '').trim() || null;
           const verificationStatus = String(normalized.verificationStatus ?? '').trim() || null;
           const batch = String(normalized.batch ?? '').trim() || null;
