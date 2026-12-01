@@ -4,6 +4,7 @@ import { extractPdfText } from './pdfTextExtractor';
 import { reconstructInvoiceTable, StructuredRow } from './tableReconstructor';
 import { parseInvoiceLines } from './parser';
 import { parseCsvFile } from './csvImporter';
+import { parseXlsxFile } from './xlsxImporter';
 import { matchCategory } from './categoryMatcher';
 import { PipelineResult, ReviewItem, ImportSummary, ParsedProduct } from './types';
 import { IMPORT_STATUS, DEFAULT_IMPORT_VALUES } from './constants';
@@ -14,6 +15,14 @@ import { normalizeInvoiceRow } from './fieldNormalizer';
 function isCsvFile(file: File): boolean {
   const csvMimeTypes = ['text/csv', 'application/csv'];
   return csvMimeTypes.includes(file.type.toLowerCase()) || file.name.toLowerCase().endsWith('.csv');
+}
+
+function isXlsxFile(file: File): boolean {
+  return file.name.toLowerCase().endsWith('.xlsx');
+}
+
+function isTabularFile(file: File): boolean {
+  return isCsvFile(file) || isXlsxFile(file);
 }
 
 function normalizeCategoryLabel(value: unknown): string {
@@ -60,6 +69,10 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
     console.log('CSV detected: Routing directly to CSV Importer without OCR or PDF processing...');
     parsedProducts = await parseCsvFile(file);
     console.log('CSV parsing completed. Total parsed items:', parsedProducts.length);
+  } else if (isXlsxFile(file)) {
+    console.log('Excel workbook detected: Reading the first worksheet and normalising supplier columns...');
+    parsedProducts = await parseXlsxFile(file);
+    console.log('Excel parsing completed. Total parsed items:', parsedProducts.length);
   } else {
     let fullText = '';
     let requiresOcr = false;
@@ -193,11 +206,6 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
   let existingProductsCount = 0;
   let needsReviewCount = 0;
 
-  const reviewItems: ReviewItem[] = [];
-  let newProductsCount = 0;
-  let existingProductsCount = 0;
-  let needsReviewCount = 0;
-
   for (let i = 0; i < parsedProducts.length; i++) {
     const product = parsedProducts[i];
     const categoryMatch = matchCategory(product);
@@ -211,7 +219,7 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
     let status: typeof IMPORT_STATUS[keyof typeof IMPORT_STATUS];
     // Catalogue CSV rows may intentionally omit vendor price and stock. Keep them selectable;
     // the database creates an inactive vendor offer until the vendor supplies both.
-    if (!product.name || (!isCsvFile(file) && !hasUsablePrice) || productMatch.matchType === 'Fuzzy') {
+    if (!product.name || (!isTabularFile(file) && !hasUsablePrice) || productMatch.matchType === 'Fuzzy') {
       status = IMPORT_STATUS.NEEDS_REVIEW;
       needsReviewCount++;
     } else if (productMatch.matchType === 'Exact') {
