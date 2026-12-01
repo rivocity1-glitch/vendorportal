@@ -208,7 +208,7 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
     const reviewItem: ReviewItem = {
       ...product,
       id: `rev-${i}-${Date.now()}`,
-      // Products missing a usable price require manual correction before import.
+      // OCR rows missing a vendor selling price require manual review; tabular supplier rows may be imported inactive.
       selected: status !== IMPORT_STATUS.NEEDS_REVIEW,
       category: finalCategory,
       stock: finalStock,
