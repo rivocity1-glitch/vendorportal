@@ -98,6 +98,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
     const supported = [
       ".pdf",
       ".csv",
+      ".xlsx",
       ".jpg",
       ".jpeg",
       ".png",
@@ -106,7 +107,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
 
     if (!supported) {
       setError(
-        "Unsupported file format. Please upload a PDF, CSV, JPG, JPEG, PNG or WEBP invoice."
+        "Unsupported file format. Please upload a PDF, CSV, XLSX, JPG, JPEG, PNG or WEBP invoice. Legacy .xls files must be saved as .xlsx first."
       );
       return false;
     }
