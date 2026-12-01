@@ -425,7 +425,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
         savedProductId = insertedProduct.id;
       }
 
-      const universalProductId = await resolveUniversalProduct(savedProductId);
+      await resolveUniversalProduct(savedProductId);
 
       let uploadedVendorImageUrls: string[] = [];
       if (imageFiles.length > 0) {
@@ -453,39 +453,6 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
         if (galleryUpdateError) throw galleryUpdateError;
         setExistingImageUrls(uploadedVendorImageUrls);
         setImageUrl(uploadedVendorImageUrls[0] || "");
-      }
-
-      // A vendor photo is an override for this vendor only. When no override
-      // exists, copy the approved shared default URL onto this listing so the
-      // Customer App can render it without duplicating the image file.
-      const hasVendorOverride = uploadedVendorImageUrls.length > 0 || retainedImageUrls.length > 0;
-      if (universalProductId && !hasVendorOverride) {
-        const { data: master, error: masterError } = await supabase
-          .from("universal_products")
-          .select("image_url")
-          .eq("id", universalProductId)
-          .maybeSingle();
-        if (masterError) throw masterError;
-        let defaultImage = typeof master?.image_url === "string" ? master.image_url.trim() : "";
-        if (!defaultImage) {
-          const { data: gallery, error: galleryError } = await supabase
-            .from("universal_product_images")
-            .select("image_url")
-            .eq("universal_product_id", universalProductId)
-            .order("is_primary", { ascending: false })
-            .order("created_at", { ascending: true })
-            .limit(1);
-          if (galleryError) throw galleryError;
-          defaultImage = typeof gallery?.[0]?.image_url === "string" ? gallery[0].image_url.trim() : "";
-        }
-        if (/^https?:\/\//i.test(defaultImage)) {
-          const { error: fallbackError } = await supabase
-            .from("products")
-            .update({ image_url: defaultImage })
-            .eq("id", savedProductId)
-            .eq("vendor_id", vendor.id);
-          if (fallbackError) throw fallbackError;
-        }
       }
 
       onNavigate("products");
