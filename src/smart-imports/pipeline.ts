@@ -127,9 +127,9 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
 
   if (parsedProducts.length === 0) return { items: [], summary: { total: 0, newProducts: 0, existingProducts: 0, needsReview: 0 } };
 
-  // Vendor sessions are intentionally blocked from reading master catalogue
-  // rows and image URLs by the catalogue RLS policy. Resolve products through
-  // the authenticated, role-scoped Catalogue Engine proxy instead.
+  // Match through the existing read-only Supabase RPC. It returns only a
+  // unique master product ID and match method; vendor sessions never read
+  // master product rows or image URLs, and no Edge Function/API key is needed.
   const { data: categories, error: categoriesError } = await supabase
     .from('product_categories')
     .select('id,name');
@@ -143,62 +143,40 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
     matchType: 'Exact' | 'Fuzzy' | 'None';
   }>();
 
-  for (let offset = 0; offset < parsedProducts.length; offset += 500) {
-    const chunk = parsedProducts.slice(offset, offset + 500);
-    const namedChunk = chunk.filter(product => Boolean(product.name?.trim()));
+  // Keep requests small for the first single-vendor rollout. The SQL resolver
+  // only auto-links one unambiguous exact identity; all uncertain rows remain
+  // unmatched for manual review.
+  for (let offset = 0; offset < parsedProducts.length; offset += 50) {
+    const chunk = parsedProducts.slice(offset, offset + 50);
+    const namedChunk = chunk
+      .map((product, localIndex) => ({ product, localIndex }))
+      .filter(({ product }) => Boolean(product.name?.trim()));
     if (namedChunk.length === 0) continue;
 
-    const { data: matchResponse, error: matchError } = await supabase.functions.invoke(
-      'catalogue-engine-proxy',
-      {
-        body: {
-          action: 'vendor_match_batch',
-          payload: {
-            products: namedChunk.map(product => ({
-                name: product.name!.trim(),
-                brand: product.brand || null,
-                barcode: product.barcode || null,
-                sku: product.sku || null,
-                weight: product.weight || product.packSize || product.unit || null
-              }))
-          }
-        }
+    const resolved = await Promise.all(namedChunk.map(async ({ product, localIndex }) => {
+      const { data, error } = await supabase.rpc('resolve_vendor_import_master', {
+        p_name: product.name!.trim(),
+        p_brand: product.brand || null,
+        p_pack_size: product.packSize || product.weight || null,
+        p_unit: product.unit || null,
+        p_variant: product.variant || null
+      });
+
+      if (error) {
+        throw new Error(`Catalogue matching failed for "${product.name}": ${error.message}`);
       }
-    );
 
-    if (matchError) {
-      throw new Error(
-        `Catalogue matching is unavailable. Please retry after the Rivo Catalogue Engine is online: ${matchError.message}`
-      );
-    }
+      const match = Array.isArray(data) ? data[0] : data;
+      const productId = match?.universal_product_id
+        ? String(match.universal_product_id)
+        : '';
+      engineMatches.set(offset + localIndex, productId
+        ? { productId, confidence: 1, matchType: 'Exact' }
+        : { productId: '', confidence: 0, matchType: 'None' });
+    }));
 
-    const results = Array.isArray(matchResponse?.results) ? matchResponse.results : null;
-    const expected = namedChunk.length;
-    if (!results || results.length !== expected) {
-      throw new Error('Catalogue Engine returned an incomplete batch match response. No products were imported.');
-    }
-
-    let resultIndex = 0;
-    chunk.forEach((product, localIndex) => {
-      if (!product.name?.trim()) return;
-      const result = results[resultIndex++];
-      const best = result?.best_match;
-      const decision = result?.decision;
-      const mapped = decision === 'auto_link_candidate' && best?.product_id
-        ? {
-            productId: String(best.product_id),
-            confidence: Number(best.confidence || 0),
-            matchType: 'Exact' as const
-          }
-        : decision === 'admin_review' && best?.product_id
-          ? {
-              productId: String(best.product_id),
-              confidence: Number(best.confidence || 0),
-              matchType: 'Fuzzy' as const
-            }
-          : { productId: '', confidence: 0, matchType: 'None' as const };
-      engineMatches.set(offset + localIndex, mapped);
-    });
+    // Await every resolver call before moving to the next chunk.
+    void resolved;
   }
 
   const reviewItems: ReviewItem[] = [];
