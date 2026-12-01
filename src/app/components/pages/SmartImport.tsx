@@ -582,6 +582,16 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         unit: item.unit?.trim() || null,
         productVariant: item.variant?.trim() || null,
         packSize: item.packSize?.trim() || null,
+        batch: item.batch?.trim() || null,
+        expiry: item.expiry || null,
+        manufacturingDate: item.manufacturingDate || item.mfgDate || null,
+        hsnCode: item.hsnCode?.trim() || item.hsn?.trim() || null,
+        gstRate: item.gstRate ?? item.gstPercent ?? item.gst ?? null,
+        ptr: item.ptr ?? null,
+        pts: item.pts ?? null,
+        scheme: item.scheme ?? null,
+        schemeDiscount: item.schemeDiscount ?? null,
+        netRate: item.netRate ?? null,
         lowStockThreshold: item.lowStockThreshold ?? 5
       });
 
