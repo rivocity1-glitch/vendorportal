@@ -20,7 +20,7 @@ function parseXml(bytes: Uint8Array, path: string): Document {
 
 function normalizeZipPath(path: string): string {
   const parts: string[] = [];
-  for (const part of path.replace(/\\\\/g, '/').split('/')) {
+  for (const part of path.replace(/\\/g, '/').split('/')) {
     if (!part || part === '.') continue;
     if (part === '..') parts.pop();
     else parts.push(part);
@@ -172,7 +172,7 @@ export async function parseXlsxFile(file: File) {
     if (rowIndex > 0) {
       for (const index of dateColumnIndexes) {
         const value = values[index];
-        if (value && /^\\d+(?:\\.\\d+)?$/.test(value)) {
+        if (value && /^\d+(?:\.\d+)?$/.test(value)) {
           values[index] = excelSerialToIso(value);
         }
       }
@@ -182,6 +182,6 @@ export async function parseXlsxFile(file: File) {
 
   const csv = Papa.unparse(csvRows);
   if (!csv.trim()) throw new Error('The first worksheet does not contain any importable rows.');
-  const csvFile = new File([csv], file.name.replace(/\\.xlsx$/i, '.csv'), { type: 'text/csv' });
+  const csvFile = new File([csv], file.name.replace(/\.xlsx$/i, '.csv'), { type: 'text/csv' });
   return parseCsvFile(csvFile);
 }
