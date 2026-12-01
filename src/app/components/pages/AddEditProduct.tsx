@@ -266,23 +266,13 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
 
   // Link the vendor listing to the shared master catalogue. Product identity
   // is shared; vendor images remain private overrides on the vendor listing.
-  const resolveUniversalProduct = async (productId: string): Promise<string | null> => {
+  const resolveUniversalProduct = async (productId: string): Promise<void> => {
     const { error } = await supabase.rpc("resolve_product_master", {
       p_product_id: productId
     });
     if (error) {
       throw new Error(`Product saved, but catalogue matching failed: ${error.message}`);
     }
-
-    const { data, error: linkError } = await supabase
-      .from("products")
-      .select("universal_product_id")
-      .eq("id", productId)
-      .single();
-    if (linkError) {
-      throw new Error(`Product saved, but its shared catalogue link could not be loaded: ${linkError.message}`);
-    }
-    return data?.universal_product_id || null;
   };
 
 
