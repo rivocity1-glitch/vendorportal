@@ -100,7 +100,7 @@ function scoreHeaderRow(row: string[]): number {
   const headers = normalizeHeaders(row);
   const hasName = headers.includes('productName');
   const hasQuantityOrPrice = headers.some(header =>
-    ['quantity', 'purchasePrice', 'sellingPrice', 'mrp'].includes(header)
+    ['quantity', 'purchasePrice', 'sellingPrice', 'mrp', 'ptr', 'pts', 'netRate'].includes(header)
   );
   const isRivoLayout = headers.some(header =>
     ['catalogProductId', 'imageUrl', 'categoryId', 'verificationStatus'].includes(header)
