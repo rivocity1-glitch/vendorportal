@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - shared-catalogue-flow
+      - fix/catalogue-engine-import-rls
   pull_request:
     branches:
       - main
+      - shared-catalogue-flow
 
 jobs:
   validate:
