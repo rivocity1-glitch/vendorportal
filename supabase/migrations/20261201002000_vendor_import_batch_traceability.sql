@@ -23,6 +23,17 @@ DECLARE
   v_price numeric;
   v_stock numeric;
   v_mrp numeric;
+  v_hsn_code text;
+  v_gst_rate numeric;
+  v_gst_slab text;
+  v_ptr numeric;
+  v_pts numeric;
+  v_scheme text;
+  v_scheme_discount numeric;
+  v_net_rate numeric;
+  v_cgst numeric;
+  v_sgst numeric;
+  v_igst numeric;
   v_batch_number text;
   v_expiry_date date;
   v_manufacturing_date date;
@@ -56,6 +67,17 @@ BEGIN
   v_price := nullif(p_product->>'sellingPrice','')::numeric;
   v_stock := coalesce(nullif(p_product->>'stock','')::numeric, 0);
   v_mrp := nullif(p_product->>'mrp','')::numeric;
+  v_hsn_code := nullif(trim(coalesce(p_product->>'hsnCode', p_product->>'hsn')), '');
+  v_gst_rate := nullif(coalesce(p_product->>'gstRate', p_product->>'gst'), '')::numeric;
+  v_gst_slab := nullif(trim(coalesce(p_product->>'gstSlab', '')), '');
+  v_ptr := nullif(p_product->>'ptr','')::numeric;
+  v_pts := nullif(p_product->>'pts','')::numeric;
+  v_scheme := nullif(trim(p_product->>'scheme'), '');
+  v_scheme_discount := nullif(p_product->>'schemeDiscount','')::numeric;
+  v_net_rate := nullif(p_product->>'netRate','')::numeric;
+  v_cgst := nullif(p_product->>'cgst','')::numeric;
+  v_sgst := nullif(p_product->>'sgst','')::numeric;
+  v_igst := nullif(p_product->>'igst','')::numeric;
   v_batch_number := nullif(trim(coalesce(p_product->>'batch', p_product->>'batchNumber')), '');
   v_expiry_date := nullif(coalesce(p_product->>'expiry', p_product->>'expiryDate'), '')::date;
   v_manufacturing_date := nullif(coalesce(p_product->>'manufacturingDate', p_product->>'mfgDate'), '')::date;
@@ -155,6 +177,7 @@ BEGIN
       vendor_id, universal_product_id, name, brand, description, category_id,
       price, cost_price, mrp, stock, image_url, status, barcode, sku,
       manufacturer, weight, unit, purchase_rate, selling_rate, low_stock_threshold,
+      hsn_code, gst_rate, gst_slab, ptr, pts, scheme, scheme_discount, net_rate, cgst, sgst, igst,
       batch_number, expiry_date, manufacturing_date
     ) VALUES (
       v_vendor_id, v_universal_id, v_name, v_brand,
@@ -165,6 +188,7 @@ BEGIN
       v_weight, v_unit,
       nullif(p_product->>'purchaseRate','')::numeric, v_price,
       coalesce(nullif(p_product->>'lowStockThreshold','')::integer,5),
+      v_hsn_code, v_gst_rate, v_gst_slab, v_ptr, v_pts, v_scheme, v_scheme_discount, v_net_rate, v_cgst, v_sgst, v_igst,
       v_batch_number, v_expiry_date, v_manufacturing_date
     ) RETURNING id INTO v_product_id;
     v_created_listing := true;
@@ -188,6 +212,17 @@ BEGIN
         unit = coalesce(v_unit, unit),
         purchase_rate = coalesce(nullif(p_product->>'purchaseRate','')::numeric, purchase_rate),
         selling_rate = coalesce(v_price, selling_rate),
+        hsn_code = coalesce(v_hsn_code, hsn_code),
+        gst_rate = coalesce(v_gst_rate, gst_rate),
+        gst_slab = coalesce(v_gst_slab, gst_slab),
+        ptr = coalesce(v_ptr, ptr),
+        pts = coalesce(v_pts, pts),
+        scheme = coalesce(v_scheme, scheme),
+        scheme_discount = coalesce(v_scheme_discount, scheme_discount),
+        net_rate = coalesce(v_net_rate, net_rate),
+        cgst = coalesce(v_cgst, cgst),
+        sgst = coalesce(v_sgst, sgst),
+        igst = coalesce(v_igst, igst),
         batch_number = coalesce(v_batch_number, batch_number),
         expiry_date = coalesce(v_expiry_date, expiry_date),
         manufacturing_date = coalesce(v_manufacturing_date, manufacturing_date),
