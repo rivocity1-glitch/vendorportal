@@ -219,7 +219,7 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
       manufacturer: product.manufacturer ?? null,
       brand: product.brand ?? null,
       catalogProductId: productMatch.matchType === 'Exact' ? productMatch.productId : null,
-      imageUrl: product.imageUrl?.trim() || null,
+      imageUrl: null,
       description: product.description ?? null,
       categoryId: product.categoryId ?? null,
       verificationStatus: product.verificationStatus ?? null,
