@@ -70,6 +70,24 @@ WHERE alias_name IS NULL OR trim(alias_name) = ''
    OR alias IS NULL OR trim(alias) = ''
    OR normalized_alias IS NULL OR trim(normalized_alias) = '';
 
+-- Existing installations may have an older uniqueness definition. Remove duplicate
+-- identity rows before ensuring the composite key required by ON CONFLICT exists.
+DELETE FROM public.universal_product_aliases older
+USING public.universal_product_aliases newer
+WHERE older.id > newer.id
+  AND older.universal_product_id = newer.universal_product_id
+  AND older.normalized_alias = newer.normalized_alias
+  AND older.brand_normalized = newer.brand_normalized
+  AND older.pack_normalized = newer.pack_normalized
+  AND older.unit_normalized = newer.unit_normalized
+  AND older.variant_normalized = newer.variant_normalized;
+
+CREATE UNIQUE INDEX IF NOT EXISTS universal_product_aliases_identity_unique
+ON public.universal_product_aliases (
+  universal_product_id, normalized_alias, brand_normalized,
+  pack_normalized, unit_normalized, variant_normalized
+);
+
 CREATE INDEX IF NOT EXISTS universal_product_aliases_match_idx
 ON public.universal_product_aliases (
   normalized_alias, brand_normalized, pack_normalized,
