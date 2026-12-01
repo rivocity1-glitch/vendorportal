@@ -4,10 +4,7 @@ import {
   Plus,
   Upload,
   Edit2,
-<<<<<<< HEAD
-=======
   MoreVertical,
->>>>>>> origin/main
   Loader2,
   Calendar,
   FileText,
@@ -389,8 +386,6 @@ export function Products({
     return matchedCategory?.id;
   };
 
-<<<<<<< HEAD
-=======
   const handleMoveToInventory = async (id: string) => {
     const confirmation = window.confirm(
       "Move this product out of Products and into Inventory? Its listing, stock, price and catalogue link will be retained. You can continue managing its stock in Inventory."
@@ -425,7 +420,6 @@ export function Products({
     }
   };
 
->>>>>>> origin/main
   const filtered = productList.filter((p) => {
     const query = search.trim().toLowerCase();
     const matchSearch = !query || [
@@ -750,8 +744,6 @@ export function Products({
                           </button>
                         )}
 
-<<<<<<< HEAD
-=======
                         <div className="relative">
                           <button
                             type="button"
@@ -786,7 +778,6 @@ export function Products({
                             </div>
                           )}
                         </div>
->>>>>>> origin/main
                       </div>
                     </td>
                   </tr>
