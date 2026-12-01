@@ -11,6 +11,18 @@ function normalizeHeaderKey(header: string): string {
     .replace(/[^a-z0-9]/g, '');
 
   // Product identity
+  if (['subcategoryname'].includes(clean)) return 'subcategory';
+  if (['variantname', 'productvariant'].includes(clean)) return 'variant';
+  if (['packsize', 'netsize', 'netquantity', 'packquantity', 'quantityperpack'].includes(clean)) return 'packSize';
+  if (['mrpinr', 'printedmrp'].includes(clean)) return 'mrp';
+  if (['brandid', 'canonicalbrandid'].includes(clean)) return 'brandId';
+  if (['brand', 'brandname', 'productbrand'].includes(clean)) return 'brand';
+  if (['productid', 'catalogproductid', 'masterproductid', 'universalproductid'].includes(clean)) return 'catalogProductId';
+  if (['categoryid', 'productcategoryid'].includes(clean)) return 'categoryId';
+  if (['productimageurl', 'imageurl', 'image', 'imagepath', 'imagelocalpath'].includes(clean)) return 'imageUrl';
+  if (['productdescription', 'details'].includes(clean)) return 'description';
+  if (['verificationstatus', 'verificationstate'].includes(clean)) return 'verificationStatus';
+  if (['manufacturername', 'manufacturer', 'manufacturercompany'].includes(clean)) return 'manufacturer';
   if ([
     'product', 'item', 'name', 'description', 'itemname', 'productname',
     'particulars', 'itemdescription', 'productdescription', 'producttitle',
@@ -32,11 +44,16 @@ function normalizeHeaderKey(header: string): string {
   if (['unit', 'uom', 'pack', 'packing', 'packsize', 'unitofmeasure', 'measurementunit'].includes(clean)) return 'unit';
   if (['lowstockthreshold', 'lowstock', 'reorderlevel', 'reorderpoint', 'minimumstock'].includes(clean)) return 'lowStockThreshold';
 
+  // Preserve PTR, PTS and net rate as separate supplier fields.
+  if (clean === 'ptr') return 'ptr';
+  if (clean === 'pts') return 'pts';
+  if (clean === 'netrate') return 'netRate';
+
   // Purchase / cost price
   if ([
     'cost', 'costprice', 'purchaseprice', 'purchaserate', 'buyrate',
-    'wholesalerate', 'rate', 'unitprice', 'buyprice', 'cp', 'ptr', 'pts',
-    'netrate', 'landingcost', 'landedcost', 'basicrate', 'vendorprice',
+    'wholesalerate', 'rate', 'unitprice', 'buyprice', 'cp',
+    'landingcost', 'landedcost', 'basicrate', 'vendorprice',
     'supplierprice', 'purchasecost', 'costperunit'
   ].includes(clean)) return 'purchasePrice';
   if (clean.startsWith('purchase') || clean.startsWith('costprice') || clean === 'ptr' || clean === 'pts') return 'purchasePrice';
@@ -45,16 +62,16 @@ function normalizeHeaderKey(header: string): string {
   if ([
     'price', 'priceinr', 'pricers', 'sellingprice', 'sellingrate',
     'sellprice', 'retailprice', 'sp', 'unitretailprice', 'salesprice',
-    'saleprice', 'unit selling price', 'mrpvalue'
+    'saleprice', 'unit selling price'
   ].includes(clean)) return 'sellingPrice';
   if (clean.startsWith('selling') || clean.startsWith('retail') || clean.startsWith('saleprice')) return 'sellingPrice';
 
   // MRP is separate from selling price
-  if (['mrp', 'maximumretailprice', 'maxretailprice', 'listprice', 'markedprice'].includes(clean) || clean.startsWith('mrp')) return 'mrp';
+  if (['mrp', 'mrpvalue', 'maximumretailprice', 'maxretailprice', 'listprice', 'markedprice'].includes(clean) || clean.startsWith('mrp')) return 'mrp';
 
   if (['scheme', 'schemepct', 'sch'].includes(clean)) return 'scheme';
   if (['schemedisc', 'schemediscount'].includes(clean)) return 'schemeDiscount';
-  if (['manufacturer', 'mfg', 'company', 'brand', 'brandname', 'make'].includes(clean)) return 'manufacturer';
+  if (['manufacturer', 'mfg', 'company', 'make'].includes(clean)) return 'manufacturer';
 
   // Keep vendor/category/subcategory fields distinct.
   if (['vendorcategory', 'category', 'cat', 'group', 'department', 'productgroup'].includes(clean)) return 'category';

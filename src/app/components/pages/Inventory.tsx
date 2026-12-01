@@ -17,6 +17,7 @@ import {
   Printer,
   RefreshCw,
   Search,
+  Trash2,
   X,
 } from "lucide-react";
 import { supabase } from "../../../lib/supabase";
@@ -27,6 +28,7 @@ type FilterType = "all" | "low" | "out" | "expired" | "7days" | "30days" | "dead
 type InventoryItem = {
   id: string;
   name: string;
+  brand: string;
   sku: string;
   barcode: string | null;
   category: string;
@@ -228,6 +230,7 @@ export function Inventory() {
         return {
           id: p.id,
           name: p.name || "Unnamed Product",
+          brand: p.brand || "",
           sku: p.sku || "—",
           barcode: p.barcode || null,
           category: p.category || "General",
@@ -333,6 +336,7 @@ export function Inventory() {
         !q ||
         [
           p.name,
+          p.brand || "",
           p.sku,
           p.barcode || "",
           p.category,
@@ -543,6 +547,40 @@ export function Inventory() {
   const selectAll = (checked: boolean) =>
     setSelectedIds(checked ? pageItems.map((p) => p.id) : []);
 
+  const handleDeleteProduct = async (id: string) => {
+    if (!vendorId) {
+      setError("Your vendor profile could not be verified. Refresh and try again.");
+      return;
+    }
+    const confirmed = window.confirm("Permanently delete this product listing? This cannot be undone.");
+    if (!confirmed) return;
+    try {
+      const { error: deleteError } = await supabase.from("products").delete().eq("id", id).eq("vendor_id", vendorId);
+      if (deleteError) throw deleteError;
+      setSelectedIds((current) => current.filter((selectedId) => selectedId !== id));
+      await fetchInventoryData();
+    } catch (err) {
+      console.error("Inventory product deletion failed:", err);
+      setError(err instanceof Error ? err.message : "Could not delete this product.");
+    }
+  };
+
+  const handleDeleteSelected = async () => {
+    const ids = selectedIds.filter((id) => inventory.some((item) => item.id === id));
+    if (!vendorId || ids.length === 0) return;
+    const confirmed = window.confirm("Permanently delete " + ids.length + " selected product listing(s)? This cannot be undone.");
+    if (!confirmed) return;
+    try {
+      const { error: deleteError } = await supabase.from("products").delete().in("id", ids).eq("vendor_id", vendorId);
+      if (deleteError) throw deleteError;
+      setSelectedIds([]);
+      await fetchInventoryData();
+    } catch (err) {
+      console.error("Inventory bulk deletion failed:", err);
+      setError(err instanceof Error ? err.message : "Could not delete the selected products.");
+    }
+  };
+
   return (
     <div className="w-full px-6 py-6 bg-background text-foreground min-h-screen space-y-5">
       {error && (
@@ -704,6 +742,16 @@ export function Inventory() {
               ))}
             </div>
             <div className="flex gap-1 ml-auto">
+              {selectedIds.length > 0 && (
+                <button
+                  onClick={() => void handleDeleteSelected()}
+                  title="Delete selected products"
+                  className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-50"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Delete ({selectedIds.length})
+                </button>
+              )}
               <button
                 onClick={exportCsv}
                 title="Export CSV"
@@ -737,6 +785,7 @@ export function Inventory() {
                       />
                     </th>
                     <th className="p-3 text-left">Product</th>
+                    <th className="p-3 text-left">Brand</th>
                     <th className="p-3 text-left">SKU</th>
                     <th className="p-3 text-left">Category</th>
                     <th className="p-3 text-right">Stock</th>
@@ -805,6 +854,7 @@ export function Inventory() {
                               </div>
                             )}
                           </td>
+                          <td className="p-3 text-muted-foreground">{item.brand || "—"}</td>
                           <td className="p-3 font-mono text-xs">{item.sku}</td>
                           <td className="p-3">
                             <span className="px-2 py-1 rounded-full bg-blue-50 text-blue-700 text-xs">
@@ -863,6 +913,14 @@ export function Inventory() {
                                 className="p-2 rounded-lg hover:bg-muted text-emerald-600"
                               >
                                 <PlusCircle className="w-4 h-4" />
+                              </button>
+                              <button
+                                title="Delete product"
+                                aria-label={"Delete " + item.name}
+                                onClick={() => void handleDeleteProduct(item.id)}
+                                className="p-2 rounded-lg hover:bg-red-50 text-red-600"
+                              >
+                                <Trash2 className="w-4 h-4" />
                               </button>
                             </div>
                           </td>

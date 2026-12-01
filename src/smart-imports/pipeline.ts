@@ -4,8 +4,8 @@ import { extractPdfText } from './pdfTextExtractor';
 import { reconstructInvoiceTable, StructuredRow } from './tableReconstructor';
 import { parseInvoiceLines } from './parser';
 import { parseCsvFile } from './csvImporter';
+import { parseXlsxFile } from './xlsxImporter';
 import { matchCategory } from './categoryMatcher';
-import { matchProduct, ExistingProduct } from './productMatcher';
 import { PipelineResult, ReviewItem, ImportSummary, ParsedProduct } from './types';
 import { IMPORT_STATUS, DEFAULT_IMPORT_VALUES } from './constants';
 import { invoiceTemplates } from './invoiceTemplates';
@@ -13,8 +13,16 @@ import { supabase } from '../lib/supabase';
 import { normalizeInvoiceRow } from './fieldNormalizer';
 
 function isCsvFile(file: File): boolean {
-  const csvMimeTypes = ['text/csv', 'application/csv', 'application/vnd.ms-excel'];
+  const csvMimeTypes = ['text/csv', 'application/csv'];
   return csvMimeTypes.includes(file.type.toLowerCase()) || file.name.toLowerCase().endsWith('.csv');
+}
+
+function isXlsxFile(file: File): boolean {
+  return file.name.toLowerCase().endsWith('.xlsx');
+}
+
+function isTabularFile(file: File): boolean {
+  return isCsvFile(file) || isXlsxFile(file);
 }
 
 function normalizeCategoryLabel(value: unknown): string {
@@ -52,7 +60,7 @@ function resolveCategoryId(product: ParsedProduct, categories: { id: string; nam
   return fallback?.id ?? null;
 }
 
-export async function runImportPipeline(file: File, existingProducts: ExistingProduct[] = []): Promise<PipelineResult> {
+export async function runImportPipeline(file: File): Promise<PipelineResult> {
   if (!file) throw new Error('Pipeline execution aborted: No file payload provided.');
 
   let parsedProducts: ParsedProduct[] = [];
@@ -61,6 +69,10 @@ export async function runImportPipeline(file: File, existingProducts: ExistingPr
     console.log('CSV detected: Routing directly to CSV Importer without OCR or PDF processing...');
     parsedProducts = await parseCsvFile(file);
     console.log('CSV parsing completed. Total parsed items:', parsedProducts.length);
+  } else if (isXlsxFile(file)) {
+    console.log('Excel workbook detected: Reading the first worksheet and normalising supplier columns...');
+    parsedProducts = await parseXlsxFile(file);
+    console.log('Excel parsing completed. Total parsed items:', parsedProducts.length);
   } else {
     let fullText = '';
     let requiresOcr = false;
@@ -115,7 +127,55 @@ export async function runImportPipeline(file: File, existingProducts: ExistingPr
 
   if (parsedProducts.length === 0) return { items: [], summary: { total: 0, newProducts: 0, existingProducts: 0, needsReview: 0 } };
 
-  const { data: categories } = await supabase.from('product_categories').select('id,name');
+  // Match through the existing read-only Supabase RPC. It returns only a
+  // unique master product ID and match method; vendor sessions never read
+  // master product rows or image URLs, and no Edge Function/API key is needed.
+  const { data: categories, error: categoriesError } = await supabase
+    .from('product_categories')
+    .select('id,name');
+  if (categoriesError) {
+    throw new Error(`Could not load product categories: ${categoriesError.message}`);
+  }
+
+  const engineMatches = new Map<number, {
+    productId: string;
+    confidence: number;
+    matchType: 'Exact' | 'Fuzzy' | 'None';
+  }>();
+
+  // Keep requests small for the first single-vendor rollout. The SQL resolver
+  // only auto-links one unambiguous exact identity; all uncertain rows remain
+  // unmatched for manual review.
+  for (let offset = 0; offset < parsedProducts.length; offset += 50) {
+    const chunk = parsedProducts.slice(offset, offset + 50);
+    const namedChunk = chunk
+      .map((product, localIndex) => ({ product, localIndex }))
+      .filter(({ product }) => Boolean(product.name?.trim()));
+    if (namedChunk.length === 0) continue;
+
+    await Promise.all(namedChunk.map(async ({ product, localIndex }) => {
+      const { data, error } = await supabase.rpc('resolve_vendor_import_master', {
+        p_name: product.name!.trim(),
+        p_brand: product.brand || null,
+        p_pack_size: product.packSize || product.weight || null,
+        p_unit: product.unit || null,
+        p_variant: product.variant || null
+      });
+
+      if (error) {
+        throw new Error(`Catalogue matching failed for "${product.name}": ${error.message}`);
+      }
+
+      const match = Array.isArray(data) ? data[0] : data;
+      const productId = match?.universal_product_id
+        ? String(match.universal_product_id)
+        : '';
+      engineMatches.set(offset + localIndex, productId
+        ? { productId, confidence: 1, matchType: 'Exact' }
+        : { productId: '', confidence: 0, matchType: 'None' });
+    }));
+  }
+
   const reviewItems: ReviewItem[] = [];
   let newProductsCount = 0;
   let existingProductsCount = 0;
@@ -124,18 +184,20 @@ export async function runImportPipeline(file: File, existingProducts: ExistingPr
   for (let i = 0; i < parsedProducts.length; i++) {
     const product = parsedProducts[i];
     const categoryMatch = matchCategory(product);
-    const productMatch = matchProduct(product, existingProducts);
+    const productMatch = engineMatches.get(i) || { productId: '', confidence: 0, matchType: 'None' as const };
 
     // For CSVs, the explicit Vendor Category always wins over name-based guessing.
     const finalCategory = resolveCategoryId(product, categories, categoryMatch.categoryName);
     const finalStock = product.quantity ?? DEFAULT_IMPORT_VALUES.STOCK;
-    const hasUsablePrice = [product.sellingPrice, product.mrp, product.costPrice].some(v => v !== null && v !== undefined && Number(v) > 0);
+    const hasUsablePrice = product.sellingPrice !== null && product.sellingPrice !== undefined && Number(product.sellingPrice) > 0;
 
     let status: typeof IMPORT_STATUS[keyof typeof IMPORT_STATUS];
-    if (!product.name || !hasUsablePrice) {
+    // Tabular supplier rows may omit the vendor selling price. Keep them selectable;
+    // the database creates an inactive vendor offer until the vendor supplies a selling price and stock.
+    if (!product.name || (!isTabularFile(file) && !hasUsablePrice) || productMatch.matchType === 'Fuzzy') {
       status = IMPORT_STATUS.NEEDS_REVIEW;
       needsReviewCount++;
-    } else if (productMatch.matchType === 'Exact' || productMatch.matchType === 'Fuzzy') {
+    } else if (productMatch.matchType === 'Exact') {
       status = IMPORT_STATUS.MATCH_FOUND;
       existingProductsCount++;
     } else {
@@ -146,15 +208,21 @@ export async function runImportPipeline(file: File, existingProducts: ExistingPr
     const reviewItem: ReviewItem = {
       ...product,
       id: `rev-${i}-${Date.now()}`,
-      // Products missing a usable price require manual correction before import.
+      // OCR rows missing a vendor selling price require manual review; tabular supplier rows may be imported inactive.
       selected: status !== IMPORT_STATUS.NEEDS_REVIEW,
       category: finalCategory,
       stock: finalStock,
       unit: product.unit ?? null,
-      packSize: product.packSize ?? product.variant ?? product.unit ?? null,
+      packSize: product.packSize ?? null,
       costPrice: product.costPrice ?? null,
       mrp: product.mrp ?? null,
       manufacturer: product.manufacturer ?? null,
+      brand: product.brand ?? null,
+      catalogProductId: productMatch.matchType === 'Exact' ? productMatch.productId : null,
+      imageUrl: null,
+      description: product.description ?? null,
+      categoryId: product.categoryId ?? null,
+      verificationStatus: product.verificationStatus ?? null,
       barcode: product.barcode ?? null,
       sku: product.sku ?? null,
       purchaseRate: product.purchaseRate ?? product.costPrice ?? null,

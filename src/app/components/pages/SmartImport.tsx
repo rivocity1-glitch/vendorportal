@@ -98,6 +98,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
     const supported = [
       ".pdf",
       ".csv",
+      ".xlsx",
       ".jpg",
       ".jpeg",
       ".png",
@@ -106,7 +107,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
 
     if (!supported) {
       setError(
-        "Unsupported file format. Please upload a PDF, CSV, JPG, JPEG, PNG or WEBP invoice."
+        "Unsupported file format. Please upload a PDF, CSV, XLSX, JPG, JPEG, PNG or WEBP invoice. Legacy .xls files must be saved as .xlsx first."
       );
       return false;
     }
@@ -182,16 +183,16 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         if (item.id !== id) return item;
 
         const updated = { ...item, [field]: value };
-        const isPriceField = ["sellingPrice", "mrp", "costPrice", "purchaseRate"].includes(String(field));
-        if (isPriceField && updated.status === "Needs Review") {
-          const hasUsablePrice = [
-            updated.sellingPrice,
-            updated.mrp,
-            updated.costPrice,
-            updated.purchaseRate
-          ].some(price => price !== null && price !== undefined && Number(price) > 0);
-
-          if (hasUsablePrice) updated.status = "New";
+        const isSellingPriceField = String(field) === "sellingPrice";
+        if (
+          isSellingPriceField &&
+          updated.status === "Needs Review" &&
+          updated.name?.trim() &&
+          Number(updated.sellingPrice) > 0 &&
+          updated.productMatch?.matchType !== "Fuzzy"
+        ) {
+          updated.status =
+            updated.productMatch?.matchType === "Exact" ? "Match Found" : "New";
         }
 
         return updated;
@@ -233,26 +234,18 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
     vendorId: string
   ) => {
     const price =
-      item.sellingPrice != null &&
-      Number(item.sellingPrice) > 0
+      item.sellingPrice != null && Number(item.sellingPrice) > 0
         ? Number(item.sellingPrice)
-        : item.mrp != null &&
-            Number(item.mrp) > 0
-          ? Number(item.mrp)
-          : item.costPrice != null &&
-              Number(item.costPrice) > 0
-            ? Number(item.costPrice)
-            : item.purchaseRate != null &&
-                Number(item.purchaseRate) > 0
-              ? Number(item.purchaseRate)
-              : null;
+        : null;
 
     return {
       vendor_id: vendorId,
 
       name: item.name?.trim() || "",
+      brand: item.brand?.trim() || null,
+      image_url: null,
 
-      description: "",
+      description: item.description?.trim() || "",
 
       category_id: item.category || null,
 
@@ -273,7 +266,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
       low_stock_threshold:
         item.lowStockThreshold ?? 5,
 
-      status: "active",
+      status: price !== null && Number(item.stock ?? 0) > 0 ? "active" : "inactive",
 
       barcode:
         item.barcode ?? null,
@@ -471,13 +464,14 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
 
     const textFields = [
       "name",
+      "brand",
+      "image_url",
       "description",
       "category_id",
       "subcategory",
       "status",
       "barcode",
       "sku",
-      "manufacturer",
       "batch_number",
       "weight",
       "unit",
@@ -527,239 +521,141 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
     return changes;
   };
 
-  /**
-   * Resolve an imported vendor product to the shared catalogue and reuse its
-   * existing primary image. The image file is not copied; the vendor listing
-   * references the canonical image URL, matching the manual product flow.
-   * Image lookup is best-effort and never invalidates a successful import.
-   */
-  const attachSharedCatalogueImage = async (productId: string): Promise<boolean> => {
-    try {
-      const { data: resolverData, error: resolverError } = await supabase.rpc(
-        "resolve_product_master",
-        { p_product_id: productId }
-      );
-      if (resolverError) {
-        console.warn("Shared image resolution failed:", resolverError.message);
-        return false;
-      }
-      const resolverResult = Array.isArray(resolverData) ? resolverData[0] : resolverData;
-      const universalId = resolverResult?.universal_product_id;
-      if (!universalId) return false;
-
-      const { data: universalProduct, error: universalError } = await supabase
-        .from("universal_products")
-        .select("image_url")
-        .eq("id", universalId)
-        .maybeSingle();
-      if (universalError) console.warn("Could not read canonical image:", universalError.message);
-
-      let imageUrl = typeof universalProduct?.image_url === "string" ? universalProduct.image_url.trim() : "";
-      if (!imageUrl) {
-        const { data: gallery, error: galleryError } = await supabase
-          .from("universal_product_images")
-          .select("image_url, is_primary, created_at")
-          .eq("universal_product_id", universalId)
-          .order("is_primary", { ascending: false })
-          .order("created_at", { ascending: true })
-          .limit(1);
-        if (galleryError) {
-          console.warn("Could not read shared image gallery:", galleryError.message);
-          return false;
-        }
-        imageUrl = typeof gallery?.[0]?.image_url === "string" ? gallery[0].image_url.trim() : "";
-      }
-      if (!imageUrl) return false;
-
-      const { error: imageUpdateError } = await supabase
-        .from("products")
-        .update({ image_url: imageUrl })
-        .eq("id", productId);
-      if (imageUpdateError) {
-        console.warn("Shared image found but could not attach it:", imageUpdateError.message);
-        return false;
-      }
-      return true;
-    } catch (error) {
-      console.warn("Unexpected shared image lookup error:", error);
-      return false;
-    }
-  };
   const handleImportSelected = async () => {
-    const selectedItems =
-      items.filter(item => item.selected && item.status !== "Needs Review");
-
-    if (selectedItems.length === 0) {
-      return;
-    }
+    const selectedItems = items.filter(item => item.selected && item.status !== "Needs Review");
+    if (selectedItems.length === 0) return;
 
     setIsLoading(true);
     setError(null);
 
-    let addedCount = 0;
-    let updatedCount = 0;
-    let skippedCount = 0;
-    let failedCount = 0;
-    let sharedImageCount = 0;
+    const totals = {
+      added_vendor_listings: 0,
+      updated_vendor_listings: 0,
+      new_shared_catalogue_products: 0,
+      inactive_vendor_listings: 0,
+      failed: 0
+    };
+    const errors: Array<{ name?: string; error?: string }> = [];
 
     try {
-      const {
-        data: { user },
-        error: authError
-      } = await supabase.auth.getUser();
-
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
       if (authError || !user) {
-        throw new Error(
-          "Authentication failed: No active profile session detected."
-        );
+        throw new Error("Authentication failed: no active vendor session was found.");
       }
 
-      const {
-        data: vendor,
-        error: vendorError
-      } = await supabase
+      const { data: vendor, error: vendorError } = await supabase
         .from("vendors")
         .select("id")
         .eq("auth_user_id", user.id)
         .single();
-
       if (vendorError || !vendor) {
-        throw new Error(
-          "Failed to map inventory profile: Vendor catalog entry not found."
-        );
+        throw new Error(vendorError?.message || "Could not identify the active vendor account.");
       }
 
-      for (const item of selectedItems) {
-        if (!item.name?.trim() || item.status === "Needs Review") {
-          failedCount++;
-          continue;
-        }
+      const toPayload = (item: ReviewItem) => ({
+        name: item.name?.trim() || "",
+        catalogProductId: null,
+        brand: item.brand?.trim() || null,
+        description: item.description?.trim() || null,
+        categoryId: item.category || item.categoryId || null,
+        sellingPrice: item.sellingPrice != null && Number(item.sellingPrice) > 0
+          ? Number(item.sellingPrice)
+          : null,
+        costPrice: item.costPrice != null ? Number(item.costPrice) : null,
+        purchaseRate: item.purchaseRate != null ? Number(item.purchaseRate) : null,
+        mrp: item.mrp != null ? Number(item.mrp) : null,
+        stock: item.stock != null ? Number(item.stock) : 0,
+        // Shared customer images are resolved by universal_product_id; vendors do not supply or manage catalogue images.
+        imageUrl: null,
+        barcode: item.barcode?.trim() || null,
+        sku: item.sku?.trim() || null,
+        manufacturer: item.manufacturer?.trim() || null,
+        weight: item.weight?.trim() || null,
+        unit: item.unit?.trim() || null,
+        productVariant: item.variant?.trim() || null,
+        packSize: item.packSize?.trim() || null,
+        batch: item.batch?.trim() || null,
+        expiry: item.expiry || null,
+        manufacturingDate: item.manufacturingDate || item.mfgDate || null,
+        hsnCode: item.hsnCode?.trim() || item.hsn?.trim() || null,
+        gstRate: item.gstRate ?? item.gstPercent ?? item.gst ?? null,
+        gstSlab: item.gstSlab ?? null,
+        cgst: item.cgst ?? null,
+        sgst: item.sgst ?? null,
+        igst: item.igst ?? null,
+        ptr: item.ptr ?? null,
+        pts: item.pts ?? null,
+        scheme: item.scheme ?? null,
+        schemeDiscount: item.schemeDiscount ?? null,
+        netRate: item.netRate ?? null,
+        lowStockThreshold: item.lowStockThreshold ?? 5
+      });
 
-        try {
-          const existingProduct =
-            await findExistingProduct(
-              vendor.id,
-              item
-            );
+      // Resolve against the shared master catalogue using the authenticated
+      // Supabase RPC. No Edge Function, browser API key, or master-row read is used.
+      // The resolver returns an ID only when the complete product identity has one
+      // unambiguous exact match; uncertain products remain unlinked.
+      const resolvedPayloads = await Promise.all(selectedItems.map(async item => {
+        const payload = toPayload(item);
+        if (payload.catalogProductId) return payload;
 
-          const nextProduct =
-            buildProductPayload(
-              item,
-              vendor.id
-            );
-
-          /*
-           * -----------------------------------------------------
-           * NEW PRODUCT
-           * -----------------------------------------------------
-           */
-          if (!existingProduct) {
-            const {
-              data: insertedProduct,
-              error: insertError
-            } = await supabase
-              .from("products")
-              .insert(nextProduct)
-              .select("id")
-              .single();
-
-            if (insertError) {
-              throw insertError;
-            }
-
-            if (!insertedProduct?.id) {
-              throw new Error(
-                `Product "${item.name}" was inserted but its ID was not returned.`
-              );
-            }
-
-            addedCount++;
-            if (await attachSharedCatalogueImage(insertedProduct.id)) sharedImageCount++;
-            continue;
+        const { data: matchData, error: matchError } = await supabase.rpc(
+          "resolve_vendor_import_master",
+          {
+            p_name: payload.name,
+            p_brand: payload.brand,
+            p_pack_size: payload.weight || payload.packSize,
+            p_unit: payload.unit,
+            p_variant: payload.productVariant
           }
+        );
 
-          /*
-           * -----------------------------------------------------
-           * EXISTING PRODUCT
-           * -----------------------------------------------------
-           *
-           * Compare the incoming CSV values with the actual
-           * vendor product.
-           */
-          const changes =
-            getChangedFields(
-              existingProduct,
-              nextProduct
-            );
-
-          if (
-            Object.keys(changes).length === 0
-          ) {
-            skippedCount++;
-            if (!existingProduct.image_url && await attachSharedCatalogueImage(existingProduct.id)) sharedImageCount++;
-            continue;
-          }
-
-          /*
-           * Never overwrite vendor_id.
-           * Never overwrite universal_product_id.
-           *
-           * Universal matching belongs to the existing product
-           * architecture and is intentionally untouched here.
-           */
-          delete changes.vendor_id;
-
-          const {
-            error: updateError
-          } = await supabase
-            .from("products")
-            .update({
-              ...changes,
-              updated_at:
-                new Date().toISOString()
-            })
-            .eq(
-              "id",
-              existingProduct.id
-            )
-            .eq(
-              "vendor_id",
-              vendor.id
-            );
-
-          if (updateError) {
-            throw updateError;
-          }
-
-          updatedCount++;
-          if (!existingProduct.image_url && await attachSharedCatalogueImage(existingProduct.id)) sharedImageCount++;
-        } catch (itemErr) {
-          failedCount++;
-
-          console.error(
-            "Failed to synchronize product:",
-            item.name,
-            itemErr
+        if (matchError) {
+          throw new Error(
+            `Catalogue matching failed for "${payload.name}": ${matchError.message}`
           );
         }
+
+        const match = Array.isArray(matchData) ? matchData[0] : matchData;
+        return match?.universal_product_id
+          ? { ...payload, catalogProductId: String(match.universal_product_id) }
+          : payload;
+      }));
+
+      // Keep payloads bounded. Each batch is handled in one database transaction
+      // per product, avoiding thousands of individual browser-to-database calls.
+      for (let offset = 0; offset < resolvedPayloads.length; offset += 100) {
+        const batch = resolvedPayloads.slice(offset, offset + 100);
+        const { data, error: batchError } = await supabase.rpc("import_vendor_products_batch", {
+          p_products: batch
+        });
+        if (batchError) throw batchError;
+
+        const result = Array.isArray(data) ? data[0] : data;
+        if (!result) throw new Error("The database returned an empty import result.");
+
+        totals.added_vendor_listings += Number(result.added_vendor_listings || 0);
+        totals.updated_vendor_listings += Number(result.updated_vendor_listings || 0);
+        totals.new_shared_catalogue_products += Number(result.new_shared_catalogue_products || 0);
+        totals.inactive_vendor_listings += Number(result.inactive_vendor_listings || 0);
+        totals.failed += Number(result.failed || 0);
+        if (Array.isArray(result.errors)) errors.push(...result.errors);
       }
 
       alert(
         `Import complete:\n` +
-        `- Added ${addedCount} new products\n` +
-        `- Updated ${updatedCount} existing products\n` +
-        `- Skipped ${skippedCount} unchanged products\n` +
-        `- Failed ${failedCount} products\n` +
-        `- Shared catalogue images attached: ${sharedImageCount}`
+        `- Added vendor listings: ${totals.added_vendor_listings}\n` +
+        `- Updated vendor listings: ${totals.updated_vendor_listings}\n` +
+        `- New shared catalogue products: ${totals.new_shared_catalogue_products}\n` +
+        `- Kept inactive (missing selling price or stock): ${totals.inactive_vendor_listings}\n` +
+        `- Failed: ${totals.failed}` +
+        (errors.length ? `\n\nFirst error: ${errors[0].name || "Product"} — ${errors[0].error || "Unknown error"}` : "")
       );
 
       handleCancel();
       onNavigate("products");
     } catch (err: any) {
-      setError(
-        err?.message ||
-          "An error occurred while importing products."
-      );
+      setError(err?.message || "An error occurred while importing products.");
     } finally {
       setIsLoading(false);
     }
@@ -865,7 +761,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
             <input
               ref={fileInputRef}
               type="file"
-              accept=".jpg,.jpeg,.png,.pdf,.csv,text/csv,application/csv,application/vnd.ms-excel"
+              accept=".jpg,.jpeg,.png,.pdf,.csv,.xlsx,text/csv,application/csv"
               onChange={handleFileChange}
               className="hidden"
             />
@@ -1042,6 +938,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                       ["Batch No", "batch"],
                       ["Expiry Date", "expiry"],
                       ["Manufacturing Date", "manufacturingDate"],
+                      ["Brand", "brand"],
                       ["Manufacturer", "manufacturer"],
                       ["Barcode", "barcode"],
                       ["SKU", "sku"],
@@ -1078,7 +975,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                           type="checkbox"
                           checked={item.status === "Needs Review" ? false : item.selected}
                           disabled={item.status === "Needs Review"}
-                          title={item.status === "Needs Review" ? "Add a valid selling price, MRP or purchase rate before importing" : "Select product for import"}
+                          title={item.status === "Needs Review" ? "This document row needs a product name or manual review" : "Select product; missing vendor price or stock keeps the listing inactive"}
                           onChange={e =>
                             updateItemField(
                               item.id,
@@ -1090,8 +987,16 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                         />
                       </td>
 
-                      <td className="px-4 py-2 sticky left-[48px] z-20 bg-card border-r border-border">
-                        <input
+                      <td className="px-3 py-2 sticky left-[48px] z-20 bg-card border-r border-border">
+                        <div className="flex items-center gap-2 min-w-[210px]">
+                          <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-border bg-white flex items-center justify-center">
+                            {item.imageUrl ? (
+                              <img src={item.imageUrl} alt={item.name || "Product"} loading="lazy" className="h-full w-full object-contain" onError={e => { e.currentTarget.style.display = "none"; }} />
+                            ) : (
+                              <span className="text-[10px] text-muted-foreground text-center px-1">No image</span>
+                            )}
+                          </div>
+                          <input
                           value={item.name || ""}
                           onChange={e =>
                             updateItemField(
@@ -1101,7 +1006,8 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                             )
                           }
                           className={`w-48 h-9 px-2 text-sm border border-transparent hover:border-border rounded-lg bg-background focus:outline-none focus:border-[#10B981]`}
-                        />
+                          />
+                        </div>
                       </td>
 
                       <td className="px-4 py-2 sticky left-[248px] z-20 bg-card border-r-2 border-border/80">
@@ -1218,6 +1124,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                           "manufacturingDate",
                           item.manufacturingDate
                         ],
+                        ["brand", item.brand],
                         [
                           "manufacturer",
                           item.manufacturer
@@ -1243,7 +1150,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                                 "purchaseRate",
                                 "sellingPrice",
                                 "mrp"
-                              ].includes(field)
+                              ].includes(String(field))
                                 ? "number"
                                 : "text"
                             }
@@ -1262,7 +1169,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                                   "purchaseRate",
                                   "sellingPrice",
                                   "mrp"
-                                ].includes(field)
+                                ].includes(String(field))
                                   ? e.target.value === ""
                                     ? null
                                     : Number(

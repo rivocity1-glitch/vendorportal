@@ -4,6 +4,7 @@ import { Login } from "./components/Login";
 import { supabase } from "../lib/supabase";
 
 type LiteOrder = {
+  delivered_at: string;
   id: string;
   order_number: string;
   order_status: string;

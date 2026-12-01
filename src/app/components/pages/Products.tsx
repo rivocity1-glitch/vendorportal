@@ -28,22 +28,26 @@ interface StoreCategory {
   name: string;
 }
 
-function getPrimaryProductImage(value: unknown): string | null {
-  if (typeof value !== "string" || !value.trim()) return null;
+function getProductImageUrls(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.filter((item): item is string => typeof item === "string" && /^https?:\/\//i.test(item.trim())).map(item => item.trim());
+  }
+  if (typeof value !== "string" || !value.trim()) return [];
   const raw = value.trim();
   try {
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed)) {
-      const firstUrl = parsed.find(
-        (item): item is string =>
-          typeof item === "string" && /^https?:\/\//i.test(item.trim())
-      );
-      return firstUrl?.trim() || null;
+      return parsed.filter((item): item is string => typeof item === "string" && /^https?:\/\//i.test(item.trim())).map(item => item.trim());
     }
+    if (typeof parsed === "string" && /^https?:\/\//i.test(parsed.trim())) return [parsed.trim()];
   } catch {
     // A normal URL is stored as a plain string.
   }
-  return /^https?:\/\//i.test(raw) ? raw : null;
+  return /^https?:\/\//i.test(raw) ? [raw] : [];
+}
+
+function getPrimaryProductImage(value: unknown): string | null {
+  return getProductImageUrls(value)[0] || null;
 }
 
 const statusStyles: Record<string, string> = {
@@ -61,7 +65,6 @@ export function Products({
   const [search, setSearch] = useState("");
   const [activeCategoryId, setActiveCategoryId] = useState("All");
   const [productList, setProductList] = useState<any[]>([]);
-  const [openMenu, setOpenMenu] = useState<any | null>(null);
 
   const [showImportOptionsModal, setShowImportOptionsModal] = useState(false);
 
@@ -203,7 +206,67 @@ export function Products({
       if (error) throw error;
 
       if (data) {
-        const mapped = data.map((p: any) => {
+        // The vendor listing owns its own image. If it has no image, fall back
+        // to the linked shared catalogue gallery, then universal_products.image_url.
+        const rows = data as any[];
+        const missingImageRows = rows.filter(row => getProductImageUrls(row.image_url).length === 0);
+        const universalIds = Array.from(new Set(
+          missingImageRows
+            .map(row => row.universal_product_id)
+            .filter((id): id is string => typeof id === "string" && !!id)
+        ));
+        const sharedImagesByMaster = new Map<string, string[]>();
+        const canonicalImagesByMaster = new Map<string, string[]>();
+
+        if (universalIds.length > 0) {
+          const [galleryResult, masterResult] = await Promise.all([
+            supabase
+              .from("universal_product_images")
+              .select("universal_product_id, image_url, is_primary, created_at")
+              .in("universal_product_id", universalIds)
+              .order("is_primary", { ascending: false })
+              .order("created_at", { ascending: true }),
+            supabase
+              .from("universal_products")
+              .select("id, image_url")
+              .in("id", universalIds)
+          ]);
+
+          if (galleryResult.error) {
+            console.warn("Shared catalogue product images could not be loaded:", galleryResult.error.message);
+          } else {
+            (galleryResult.data || []).forEach((imageRow: any) => {
+              const current = sharedImagesByMaster.get(imageRow.universal_product_id) || [];
+              getProductImageUrls(imageRow.image_url).forEach(url => {
+                if (!current.includes(url) && current.length < 5) current.push(url);
+              });
+              sharedImagesByMaster.set(imageRow.universal_product_id, current);
+            });
+          }
+
+          if (masterResult.error) {
+            console.warn("Canonical product images could not be loaded:", masterResult.error.message);
+          } else {
+            (masterResult.data || []).forEach((master: any) => {
+              canonicalImagesByMaster.set(master.id, getProductImageUrls(master.image_url));
+            });
+          }
+        }
+
+        const mapped = rows.map((p: any) => {
+          const vendorImages = getProductImageUrls(p.image_url);
+          const sharedImages = p.universal_product_id
+            ? sharedImagesByMaster.get(p.universal_product_id) || []
+            : [];
+          const canonicalImages = p.universal_product_id
+            ? canonicalImagesByMaster.get(p.universal_product_id) || []
+            : [];
+          const resolvedImageUrls = vendorImages.length
+            ? vendorImages
+            : sharedImages.length
+              ? sharedImages
+              : canonicalImages;
+          const resolvedImageUrl = resolvedImageUrls.length ? JSON.stringify(resolvedImageUrls.slice(0, 5)) : p.image_url;
           const currentStock = Number(p.stock ?? 0);
 
           let evaluatedStatus = "Active";
@@ -225,6 +288,10 @@ export function Products({
           return {
             id: p.id,
             name: p.name || "Unnamed Product",
+            brand: p.brand || "",
+            manufacturer: p.manufacturer || "",
+            variant: p.variant || p.pack_size || p.packaging || "",
+            universal_product_id: p.universal_product_id || null,
 
             /*
              * Keep the actual database category UUID.
@@ -245,7 +312,7 @@ export function Products({
               .slice(0, 2)
               .toUpperCase(),
 
-            image_url: p.image_url,
+            image_url: resolvedImageUrl,
 
             cost_price: p.cost_price,
             gst_slab: p.gst_slab,
@@ -354,10 +421,15 @@ export function Products({
   };
 
   const filtered = productList.filter((p) => {
-    const matchSearch =
-      p.name
-        .toLowerCase()
-        .includes(search.toLowerCase());
+    const query = search.trim().toLowerCase();
+    const matchSearch = !query || [
+      p.name || "",
+      p.brand || "",
+      p.manufacturer || "",
+      p.sku || "",
+      p.barcode || "",
+      p.variant || ""
+    ].some((value) => String(value).toLowerCase().includes(query));
 
     const matchCat =
       activeCategoryId === "All" ||
@@ -460,7 +532,7 @@ export function Products({
       {/* PRODUCT TABLE */}
       <div className="bg-card rounded-xl border border-border overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
-          <table className="w-full">
+          <table className="w-full min-w-[1050px]">
             <thead>
               <tr className="border-b border-border bg-muted/40">
                 <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground">
@@ -468,7 +540,22 @@ export function Products({
                 </th>
 
                 <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground">
+                  Brand
+                </th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground">
                   Category
+                </th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground">
+                  Variant / Pack
+                </th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground">
+                  SKU
+                </th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground">
+                  Barcode
+                </th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground">
+                  Manufacturer
                 </th>
 
                 <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground">
@@ -575,12 +662,21 @@ export function Products({
                       </div>
                     </td>
 
+                    {/* BRAND */}
+                    <td className="px-4 py-3 text-sm text-muted-foreground">
+                      {p.brand || "—"}
+                    </td>
+
                     {/* CATEGORY */}
                     <td className="px-4 py-3">
                       <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-[#EFF6FF] text-[#1D4ED8]">
                         {categoryLabel}
                       </span>
                     </td>
+                    <td className="px-4 py-3 text-sm text-muted-foreground">{p.variant || "—"}</td>
+                    <td className="px-4 py-3 text-xs font-mono text-muted-foreground">{p.sku || "—"}</td>
+                    <td className="px-4 py-3 text-xs font-mono text-muted-foreground">{p.barcode || "—"}</td>
+                    <td className="px-4 py-3 text-sm text-muted-foreground">{p.manufacturer || "—"}</td>
 
                     {/* RATE */}
                     <td className="px-4 py-3 text-sm font-medium text-muted-foreground">
@@ -691,7 +787,7 @@ export function Products({
               {filtered.length === 0 && (
                 <tr>
                   <td
-                    colSpan={8}
+                    colSpan={13}
                     className="px-4 py-12 text-center text-muted-foreground text-sm"
                   >
                     No products found
