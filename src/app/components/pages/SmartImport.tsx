@@ -802,7 +802,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
             <input
               ref={fileInputRef}
               type="file"
-              accept=".jpg,.jpeg,.png,.pdf,.csv,text/csv,application/csv,application/vnd.ms-excel"
+              accept=".jpg,.jpeg,.png,.pdf,.csv,.xlsx,text/csv,application/csv"
               onChange={handleFileChange}
               className="hidden"
             />
