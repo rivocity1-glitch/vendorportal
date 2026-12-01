@@ -5,7 +5,6 @@ import { reconstructInvoiceTable, StructuredRow } from './tableReconstructor';
 import { parseInvoiceLines } from './parser';
 import { parseCsvFile } from './csvImporter';
 import { matchCategory } from './categoryMatcher';
-import { matchProduct, ExistingProduct } from './productMatcher';
 import { PipelineResult, ReviewItem, ImportSummary, ParsedProduct } from './types';
 import { IMPORT_STATUS, DEFAULT_IMPORT_VALUES } from './constants';
 import { invoiceTemplates } from './invoiceTemplates';
@@ -52,7 +51,7 @@ function resolveCategoryId(product: ParsedProduct, categories: { id: string; nam
   return fallback?.id ?? null;
 }
 
-export async function runImportPipeline(file: File, existingProducts: ExistingProduct[] = []): Promise<PipelineResult> {
+export async function runImportPipeline(file: File): Promise<PipelineResult> {
   if (!file) throw new Error('Pipeline execution aborted: No file payload provided.');
 
   let parsedProducts: ParsedProduct[] = [];
