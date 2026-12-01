@@ -159,7 +159,9 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
         imageUrls = rawImages.filter((value): value is string => typeof value === "string" && /^https?:\\/\\//i.test(value));
       }
 
-      // Only products.image_url values owned by this vendor are loaded here.\n      // Admin's one-time legacy cleanup removes old copied master-image URLs.\n      if (cancelled) return;
+      // Only products.image_url values owned by this vendor are loaded here.
+      // Admin's one-time legacy cleanup removes old copied master-image URLs.
+      if (cancelled) return;
 
       setForm({
         name: String(product.name || ""), brand: String(product.brand || ""), category_id: String(product.category_id || ""),
