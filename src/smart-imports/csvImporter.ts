@@ -23,7 +23,7 @@ function normalizeDate(value: unknown): string | null {
 function normalizeExpiryDate(value: unknown): string | null {
   if (value === null || value === undefined || String(value).trim() === '') return null;
   const input = String(value).trim();
-  const monthYear = input.match(/^(\\d{1,2})[\\/-](\\d{2,4})$/);
+  const yearMonth = input.match(/^(\\d{4})[-/](\\d{1,2})$/);\n  if (yearMonth) {\n    const year = Number(yearMonth[1]);\n    const month = Number(yearMonth[2]);\n    if (month >= 1 && month <= 12) {\n      const lastDay = new Date(year, month, 0).getDate();\n      return `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;\n    }\n  }\n  const monthYear = input.match(/^(\\d{1,2})[\\/-](\\d{2,4})$/);
   if (monthYear) {
     const month = Number(monthYear[1]);
     let year = Number(monthYear[2]);
@@ -138,7 +138,7 @@ export async function parseCsvFile(file: File): Promise<ParsedProduct[]> {
           headers.includes('productCategory');
         const hasNameHeader = headers.includes('productName') || isLegacyRivoLayout;
         const hasUsefulHeader = headers.some(header =>
-          ['quantity', 'purchasePrice', 'sellingPrice', 'mrp'].includes(header)
+          ['quantity', 'purchasePrice', 'sellingPrice', 'mrp', 'ptr', 'pts', 'netRate'].includes(header)
         );
 
         const isRivoCatalogueLayout = headers.some(header =>
