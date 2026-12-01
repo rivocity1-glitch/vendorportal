@@ -75,7 +75,7 @@ function scoreHeaderRow(row: string[]): number {
     ['brandId', 'catalogProductId', 'imageUrl', 'categoryId', 'verificationStatus'].includes(header)
   );
   const hasPriceOrQuantity = headers.some(header =>
-    ['quantity', 'purchasePrice', 'sellingPrice', 'mrp'].includes(header)
+    ['quantity', 'purchasePrice', 'sellingPrice', 'mrp', 'ptr', 'pts', 'netRate'].includes(header)
   );
   const recognized = headers.filter(header => header !== '').length;
   return (hasName || isLegacyRivoLayout) && (hasPriceOrQuantity || isRivoCatalogueLayout) ? 100 + recognized : 0;
@@ -187,6 +187,9 @@ export async function parseCsvFile(file: File): Promise<ParsedProduct[]> {
             scheme: String(normalized.scheme ?? '').trim() || null,
             schemeDiscount: parseNumber(normalized.schemeDiscount),
             netRate: parseNumber(normalized.netRate),
+            cgst: parseNumber(normalized.cgst),
+            sgst: parseNumber(normalized.sgst),
+            igst: parseNumber(normalized.igst),
             sellingPrice,
             mrp,
             expiry: normalizeExpiryDate(normalized.expiry),
