@@ -183,16 +183,16 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         if (item.id !== id) return item;
 
         const updated = { ...item, [field]: value };
-        const isPriceField = ["sellingPrice", "mrp", "costPrice", "purchaseRate"].includes(String(field));
-        if (isPriceField && updated.status === "Needs Review") {
-          const hasUsablePrice = [
-            updated.sellingPrice,
-            updated.mrp,
-            updated.costPrice,
-            updated.purchaseRate
-          ].some(price => price !== null && price !== undefined && Number(price) > 0);
-
-          if (hasUsablePrice) updated.status = "New";
+        const isSellingPriceField = String(field) === "sellingPrice";
+        if (
+          isSellingPriceField &&
+          updated.status === "Needs Review" &&
+          updated.name?.trim() &&
+          Number(updated.sellingPrice) > 0 &&
+          updated.productMatch?.matchType !== "Fuzzy"
+        ) {
+          updated.status =
+            updated.productMatch?.matchType === "Exact" ? "Match Found" : "New";
         }
 
         return updated;
@@ -234,19 +234,9 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
     vendorId: string
   ) => {
     const price =
-      item.sellingPrice != null &&
-      Number(item.sellingPrice) > 0
+      item.sellingPrice != null && Number(item.sellingPrice) > 0
         ? Number(item.sellingPrice)
-        : item.mrp != null &&
-            Number(item.mrp) > 0
-          ? Number(item.mrp)
-          : item.costPrice != null &&
-              Number(item.costPrice) > 0
-            ? Number(item.costPrice)
-            : item.purchaseRate != null &&
-                Number(item.purchaseRate) > 0
-              ? Number(item.purchaseRate)
-              : null;
+        : null;
 
     return {
       vendor_id: vendorId,
@@ -276,7 +266,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
       low_stock_threshold:
         item.lowStockThreshold ?? 5,
 
-      status: "active",
+      status: price !== null && Number(item.stock ?? 0) > 0 ? "active" : "inactive",
 
       barcode:
         item.barcode ?? null,
@@ -601,51 +591,14 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         lowStockThreshold: item.lowStockThreshold ?? 5
       });
 
-      // Resolve reordered/known supplier names against the shared master catalogue
-      // before importing. A match is accepted only when brand, pack size, unit and
-      // variant all match exactly; ambiguous identities remain unmatched.
+      // Resolve against the shared master catalogue using the authenticated
+      // Supabase RPC. No Edge Function, browser API key, or master-row read is used.
+      // The resolver returns an ID only when the complete product identity has one
+      // unambiguous exact match; uncertain products remain unlinked.
       const resolvedPayloads = await Promise.all(selectedItems.map(async item => {
         const payload = toPayload(item);
         if (payload.catalogProductId) return payload;
 
-        const { data: engineResult, error: engineError } = await supabase.functions.invoke(
-          "catalogue-engine-proxy",
-          {
-            body: {
-              action: "vendor_match",
-              payload: {
-                name: payload.name,
-                brand: payload.brand,
-                barcode: payload.barcode,
-                sku: payload.sku,
-                weight: payload.weight || payload.packSize
-              }
-            }
-          }
-        );
-
-        if (!engineError && engineResult) {
-          const bestMatch = engineResult.best_match;
-          if (engineResult.decision === "auto_link_candidate" && bestMatch?.product_id) {
-            return { ...payload, catalogProductId: bestMatch.product_id };
-          }
-          if (engineResult.decision === "admin_review") {
-            console.info(
-              "Catalogue Engine found a possible match requiring review:",
-              bestMatch?.name || payload.name
-            );
-          }
-          // Do not auto-link a fuzzy or conflicting match. The database import
-          // RPC retains its own strict identity checks for unmatched products.
-          return payload;
-        }
-
-        // Keep the existing resolver as a temporary fallback while the Engine
-        // endpoint is being deployed/configured in Supabase.
-        console.warn(
-          "Catalogue Engine matching unavailable; using legacy resolver:",
-          engineError?.message || "No response"
-        );
         const { data: matchData, error: matchError } = await supabase.rpc(
           "resolve_vendor_import_master",
           {
@@ -656,15 +609,17 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
             p_variant: payload.productVariant
           }
         );
+
         if (matchError) {
-          console.warn("Legacy shared catalogue resolver failed:", matchError.message);
-          return payload;
+          throw new Error(
+            `Catalogue matching failed for "${payload.name}": ${matchError.message}`
+          );
         }
-        const resolved = Array.isArray(matchData) ? matchData[0] : matchData;
-        if (resolved?.universal_product_id) {
-          return { ...payload, catalogProductId: resolved.universal_product_id };
-        }
-        return payload;
+
+        const match = Array.isArray(matchData) ? matchData[0] : matchData;
+        return match?.universal_product_id
+          ? { ...payload, catalogProductId: String(match.universal_product_id) }
+          : payload;
       }));
 
       // Keep payloads bounded. Each batch is handled in one database transaction
