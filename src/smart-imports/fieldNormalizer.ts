@@ -20,7 +20,7 @@ function normalizeHeaderKey(header: string): string {
   if (['productid', 'catalogproductid', 'masterproductid', 'universalproductid'].includes(clean)) return 'catalogProductId';
   if (['categoryid', 'productcategoryid'].includes(clean)) return 'categoryId';
   if (['productimageurl', 'imageurl', 'image', 'imagepath', 'imagelocalpath'].includes(clean)) return 'imageUrl';
-  if (['productdescription', 'description', 'details'].includes(clean)) return 'description';
+  if (['productdescription', 'details'].includes(clean)) return 'description';
   if (['verificationstatus', 'verificationstate'].includes(clean)) return 'verificationStatus';
   if (['manufacturername', 'manufacturer', 'manufacturercompany'].includes(clean)) return 'manufacturer';
   if ([
