@@ -65,6 +65,7 @@ export function Products({
   const [search, setSearch] = useState("");
   const [activeCategoryId, setActiveCategoryId] = useState("All");
   const [productList, setProductList] = useState<any[]>([]);
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
 
   const [showImportOptionsModal, setShowImportOptionsModal] = useState(false);
 
