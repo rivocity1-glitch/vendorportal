@@ -56,7 +56,7 @@ LANGUAGE sql
 IMMUTABLE
 PARALLEL SAFE
 SET search_path = public
-AS $$
+AS $
   SELECT CASE lower(trim(coalesce(p_value, '')))
     WHEN 'ltr' THEN 'l'
     WHEN 'litre' THEN 'l'
@@ -73,7 +73,46 @@ AS $$
     WHEN 'pieces' THEN 'pcs'
     ELSE lower(trim(coalesce(p_value, '')))
   END;
-$$;
+$;
+
+-- Any alias inserted by an admin is automatically bound to the master's
+-- complete identity. This keeps legacy manual alias inserts searchable safely.
+CREATE OR REPLACE FUNCTION public.sync_universal_product_alias_columns()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public
+AS $
+DECLARE
+  v_master public.universal_products%ROWTYPE;
+BEGIN
+  NEW.alias_name := coalesce(nullif(trim(NEW.alias_name), ''), nullif(trim(NEW.alias), ''));
+  NEW.alias := coalesce(nullif(trim(NEW.alias_name), ''), nullif(trim(NEW.alias), ''));
+  NEW.normalized_alias := public.rivocity_normalize_product_name(NEW.alias_name);
+
+  SELECT * INTO v_master
+  FROM public.universal_products
+  WHERE id = NEW.universal_product_id;
+
+  IF FOUND THEN
+    NEW.brand_normalized := coalesce(nullif(NEW.brand_normalized, ''), lower(trim(coalesce(v_master.brand, ''))));
+    NEW.pack_normalized := coalesce(nullif(NEW.pack_normalized, ''), public.rivocity_normalize_pack(coalesce(v_master.weight, v_master.pack_size, '')));
+    NEW.unit_normalized := coalesce(nullif(NEW.unit_normalized, ''), public.rivocity_normalize_uom(v_master.unit));
+    NEW.variant_normalized := coalesce(nullif(NEW.variant_normalized, ''), public.rivocity_normalize_product_name(v_master.product_variant));
+    NEW.packaging_normalized := coalesce(nullif(NEW.packaging_normalized, ''), public.rivocity_normalize_product_name(v_master.packaging_type));
+  END IF;
+  RETURN NEW;
+END;
+$;
+
+-- Backfill old aliases to the current normalized identity format.
+UPDATE public.universal_product_aliases a
+SET brand_normalized = lower(trim(coalesce(up.brand, ''))),
+    pack_normalized = public.rivocity_normalize_pack(coalesce(up.weight, up.pack_size, '')),
+    unit_normalized = public.rivocity_normalize_uom(up.unit),
+    variant_normalized = public.rivocity_normalize_product_name(up.product_variant),
+    packaging_normalized = public.rivocity_normalize_product_name(up.packaging_type)
+FROM public.universal_products up
+WHERE up.id = a.universal_product_id;
 
 -- Replace the previous five-argument resolver. The browser passes all seven
 -- arguments explicitly, avoiding ambiguity between overloaded defaulted RPCs.
@@ -465,6 +504,27 @@ BEGIN
     coalesce(nullif(v_payload->>'lowStockThreshold', '')::integer, 5)
   )
   RETURNING id INTO v_product_id;
+
+  -- Learn this vendor's exact uploaded name as an admin-approved alias.
+  -- The alias trigger fills the complete master identity dimensions.
+  IF nullif(trim(v_request.vendor_product_name), '') IS NOT NULL THEN
+    INSERT INTO public.universal_product_aliases (
+      universal_product_id, alias_name, alias, source
+    )
+    SELECT v_master.id, trim(v_request.vendor_product_name),
+      trim(v_request.vendor_product_name), 'admin_approved_vendor_alias'
+    WHERE NOT EXISTS (
+      SELECT 1 FROM public.universal_product_aliases existing
+      WHERE existing.normalized_alias = public.rivocity_normalize_product_name(v_request.vendor_product_name)
+        AND existing.brand_normalized = lower(trim(coalesce(v_master.brand, '')))
+        AND existing.pack_normalized = public.rivocity_normalize_pack(coalesce(v_master.weight, v_master.pack_size, ''))
+        AND existing.unit_normalized = public.rivocity_normalize_uom(v_master.unit)
+        AND existing.variant_normalized = public.rivocity_normalize_product_name(v_master.product_variant)
+        AND coalesce(existing.packaging_normalized, '') = public.rivocity_normalize_product_name(v_master.packaging_type)
+        AND existing.universal_product_id <> v_master.id
+    )
+    ON CONFLICT DO NOTHING;
+  END IF;
 
   UPDATE public.vendor_catalogue_match_requests
   SET status = 'approved', linked_universal_product_id = v_master.id,
