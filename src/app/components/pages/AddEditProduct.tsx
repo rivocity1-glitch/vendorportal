@@ -573,7 +573,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
                 <div className="flex items-start justify-between gap-3 rounded-lg bg-card border border-emerald-200 dark:border-emerald-900 p-3">
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-foreground">{selectedMaster.name}</p>
-                    <p className="text-[10px] text-muted-foreground">{[selectedMaster.brand, selectedMaster.weight || selectedMaster.pack_size, selectedMaster.unit, selectedMaster.product_variant].filter(Boolean).join(" • ")}</p>
+                    <p className="text-[10px] text-muted-foreground">{[selectedMaster.brand, selectedMaster.weight || selectedMaster.pack_size, selectedMaster.unit, selectedMaster.product_variant].filter(Boolean).join(" | ")}</p>
                     <p className="text-[10px] text-emerald-700 dark:text-emerald-400 mt-1">Shared catalogue product selected</p>
                   </div>
                   <button type="button" onClick={() => { setSelectedMaster(null); setMasterSearch(""); }} className="text-xs text-muted-foreground hover:text-foreground">Change</button>
