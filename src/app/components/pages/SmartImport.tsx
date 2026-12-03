@@ -970,7 +970,9 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                       ["Weight", "weight"],
                       ["Subcategory", "subcategory"],
                       ["Purchase Rate", "purchaseRate"],
-                      ["Selling Price", "sellingPrice"],
+                      ["PTR", "ptr"],
+                      ["PTS", "pts"],
+                      ["Selling Rate", "sellingPrice"],
                       ["MRP", "mrp"]
                     ].map(([label]) => (
                       <th
@@ -1175,6 +1177,8 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                         ["weight", item.weight],
                         ["subcategory", item.subcategory],
                         ["purchaseRate", item.purchaseRate],
+                        ["ptr", item.ptr],
+                        ["pts", item.pts],
                         ["sellingPrice", item.sellingPrice],
                         ["mrp", item.mrp]
                       ].map(([field, value]) => (
@@ -1189,6 +1193,8 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                                 "sgst",
                                 "igst",
                                 "purchaseRate",
+                                "ptr",
+                                "pts",
                                 "sellingPrice",
                                 "mrp"
                               ].includes(String(field))
