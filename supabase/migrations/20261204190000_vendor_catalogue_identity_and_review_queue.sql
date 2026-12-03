@@ -56,7 +56,7 @@ LANGUAGE sql
 IMMUTABLE
 PARALLEL SAFE
 SET search_path = public
-AS $
+AS $func$
   SELECT CASE lower(trim(coalesce(p_value, '')))
     WHEN 'ltr' THEN 'l'
     WHEN 'litre' THEN 'l'
@@ -73,7 +73,7 @@ AS $
     WHEN 'pieces' THEN 'pcs'
     ELSE lower(trim(coalesce(p_value, '')))
   END;
-$;
+$func$;
 
 -- Any alias inserted by an admin is automatically bound to the master's
 -- complete identity. This keeps legacy manual alias inserts searchable safely.
@@ -81,7 +81,7 @@ CREATE OR REPLACE FUNCTION public.sync_universal_product_alias_columns()
 RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = public
-AS $
+AS $func$
 DECLARE
   v_master public.universal_products%ROWTYPE;
 BEGIN
@@ -102,7 +102,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$func$;
 
 -- Backfill old aliases to the current normalized identity format.
 UPDATE public.universal_product_aliases a
