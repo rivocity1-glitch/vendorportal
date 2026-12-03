@@ -407,6 +407,34 @@ BEGIN
     RAISE EXCEPTION 'Barcode conflict: request and master product barcodes differ';
   END IF;
 
+  IF nullif(trim(v_request.pack_size), '') IS NOT NULL
+     AND nullif(trim(coalesce(v_master.weight, v_master.pack_size, '')), '') IS NOT NULL
+     AND public.rivocity_normalize_pack(v_request.pack_size)
+         <> public.rivocity_normalize_pack(coalesce(v_master.weight, v_master.pack_size, '')) THEN
+    RAISE EXCEPTION 'Pack-size conflict: request and master product pack sizes differ';
+  END IF;
+
+  IF nullif(trim(v_request.unit), '') IS NOT NULL
+     AND nullif(trim(v_master.unit), '') IS NOT NULL
+     AND public.rivocity_normalize_uom(v_request.unit)
+         <> public.rivocity_normalize_uom(v_master.unit) THEN
+    RAISE EXCEPTION 'Unit conflict: request and master product units differ';
+  END IF;
+
+  IF nullif(trim(v_request.product_variant), '') IS NOT NULL
+     AND nullif(trim(v_master.product_variant), '') IS NOT NULL
+     AND public.rivocity_normalize_product_name(v_request.product_variant)
+         <> public.rivocity_normalize_product_name(v_master.product_variant) THEN
+    RAISE EXCEPTION 'Variant conflict: request and master product variants differ';
+  END IF;
+
+  IF nullif(trim(v_request.packaging_type), '') IS NOT NULL
+     AND nullif(trim(v_master.packaging_type), '') IS NOT NULL
+     AND public.rivocity_normalize_product_name(v_request.packaging_type)
+         <> public.rivocity_normalize_product_name(v_master.packaging_type) THEN
+    RAISE EXCEPTION 'Packaging conflict: request and master product packaging differs';
+  END IF;
+
   v_payload := v_request.imported_payload;
   v_price := nullif(v_payload->>'sellingPrice', '')::numeric;
   v_stock := coalesce(nullif(v_payload->>'stock', '')::numeric, 0);
