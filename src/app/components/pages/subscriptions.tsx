@@ -386,20 +386,17 @@ export default function Subscriptions() {
     setActionLoading(true);
     setPaymentError('');
     try {
-      const targetPlanLower = payModal.planName.toLowerCase();
-      
-      // Load specific plan profile constraints configuration cleanly from subscription_plans master definitions
-      const planMasterSpec = masterPlans.find(p => String(p.plan_name).toLowerCase() === targetPlanLower);
+      const targetPlanLower = payModal.planName.trim().toLowerCase();
 
-      if (!planMasterSpec) {
-        throw new Error(`Master configuration profile for plan '${payModal.planName}' was not established inside the database mappings data.`);
-      }
-
+      // The payment request only records the vendor's requested plan and UTR.
+      // Master plan configuration is validated and applied by Admin when the
+      // payment is reviewed. Do not block request submission when the plan
+      // catalogue query is empty or temporarily unavailable.
       const { error: reqError } = await supabase
         .from('subscription_payment_requests')
         .insert([{
           vendor_id: vendorId,
-          plan_name: payModal.planName,
+          plan_name: targetPlanLower,
           amount: payModal.price,
           utr_number: utrNumber.trim(),
           status: 'pending',
@@ -429,13 +426,15 @@ export default function Subscriptions() {
     const growthPlanSpec = masterPlans.find(p => String(p.plan_name).toLowerCase() === 'growth');
     const proPlanSpec = masterPlans.find(p => String(p.plan_name).toLowerCase() === 'pro');
 
-    const freeRequests = freePlanSpec?.monthly_settlement_request_limit ?? 0;
+    const freeRequests = freePlanSpec?.monthly_settlement_request_limit ?? -1;
     const freeCommission = freePlanSpec?.commission_percent ?? 5;
     const freePrice = freePlanSpec?.monthly_price ?? 0;
 
-    const basicRequests = basicPlanSpec?.monthly_settlement_request_limit ?? 0;
+    const basicRequests = basicPlanSpec?.monthly_settlement_request_limit ?? -1;
     const basicCommission = basicPlanSpec?.commission_percent ?? 0;
     const basicPrice = basicPlanSpec?.monthly_price ?? 499;
+    const freeRequestsLabel = freeRequests < 0 ? 'Unlimited' : String(freeRequests);
+    const basicRequestsLabel = basicRequests < 0 ? 'Unlimited' : String(basicRequests);
 
     const growthPrice = growthPlanSpec?.monthly_price ?? 999;
     const proPrice = proPlanSpec?.monthly_price ?? 1999;
@@ -449,7 +448,7 @@ export default function Subscriptions() {
           'Unlimited Products',
           'Unlimited Orders',
           'Weekly Settlements',
-          `Up to ${freeRequests} Settlement Requests per Month`,
+          `${freeRequestsLabel} Settlement Requests per Month`,
           'Standard Support'
         ],
         cons: [
@@ -466,7 +465,7 @@ export default function Subscriptions() {
           'Unlimited Products',
           'Unlimited Orders',
           'Weekly Settlements',
-          `Up to ${basicRequests} Settlement Requests per Month`,
+          `${basicRequestsLabel} Settlement Requests per Month`,
           'Priority Support'
         ],
         tagline: 'Best for businesses that want zero commission.'
