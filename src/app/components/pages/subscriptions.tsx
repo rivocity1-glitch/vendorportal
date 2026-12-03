@@ -426,13 +426,15 @@ export default function Subscriptions() {
     const growthPlanSpec = masterPlans.find(p => String(p.plan_name).toLowerCase() === 'growth');
     const proPlanSpec = masterPlans.find(p => String(p.plan_name).toLowerCase() === 'pro');
 
-    const freeRequests = freePlanSpec?.monthly_settlement_request_limit ?? 0;
+    const freeRequests = freePlanSpec?.monthly_settlement_request_limit ?? -1;
     const freeCommission = freePlanSpec?.commission_percent ?? 5;
     const freePrice = freePlanSpec?.monthly_price ?? 0;
 
-    const basicRequests = basicPlanSpec?.monthly_settlement_request_limit ?? 0;
+    const basicRequests = basicPlanSpec?.monthly_settlement_request_limit ?? -1;
     const basicCommission = basicPlanSpec?.commission_percent ?? 0;
     const basicPrice = basicPlanSpec?.monthly_price ?? 499;
+    const freeRequestsLabel = freeRequests < 0 ? 'Unlimited' : String(freeRequests);
+    const basicRequestsLabel = basicRequests < 0 ? 'Unlimited' : String(basicRequests);
 
     const growthPrice = growthPlanSpec?.monthly_price ?? 999;
     const proPrice = proPlanSpec?.monthly_price ?? 1999;
@@ -446,7 +448,7 @@ export default function Subscriptions() {
           'Unlimited Products',
           'Unlimited Orders',
           'Weekly Settlements',
-          `Up to ${freeRequests} Settlement Requests per Month`,
+          `${freeRequestsLabel} Settlement Requests per Month`,
           'Standard Support'
         ],
         cons: [
@@ -463,7 +465,7 @@ export default function Subscriptions() {
           'Unlimited Products',
           'Unlimited Orders',
           'Weekly Settlements',
-          `Up to ${basicRequests} Settlement Requests per Month`,
+          `${basicRequestsLabel} Settlement Requests per Month`,
           'Priority Support'
         ],
         tagline: 'Best for businesses that want zero commission.'
