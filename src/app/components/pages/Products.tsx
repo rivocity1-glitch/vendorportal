@@ -282,8 +282,10 @@ export function Products({
              */
             category_id: p.category_id || "",
 
+            ptr: p.ptr == null ? null : Number(p.ptr),
             mrp: Number(p.mrp || 0),
             price: Number(p.price || 0),
+            selling_rate: Number(p.selling_rate ?? p.price ?? 0),
             rate: calculatedRate,
 
             stock: currentStock,
@@ -560,7 +562,7 @@ export function Products({
       {/* PRODUCT TABLE */}
       <div className="bg-card rounded-xl border border-border overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1050px]">
+          <table className="w-full min-w-[1250px]">
             <thead>
               <tr className="border-b border-border bg-muted/40">
                 <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground">
@@ -584,6 +586,14 @@ export function Products({
                 </th>
                 <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground">
                   Manufacturer
+                </th>
+
+                <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground">
+                  PTR
+                </th>
+
+                <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground">
+                  Selling Rate
                 </th>
 
                 <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground">
@@ -706,7 +716,17 @@ export function Products({
                     <td className="px-4 py-3 text-xs font-mono text-muted-foreground">{p.barcode || "—"}</td>
                     <td className="px-4 py-3 text-sm text-muted-foreground">{p.manufacturer || "—"}</td>
 
-                    {/* RATE */}
+                    {/* PTR */}
+                    <td className="px-4 py-3 text-sm text-muted-foreground">
+                      {p.ptr == null ? "—" : `₹${p.ptr.toFixed(2)}`}
+                    </td>
+
+                    {/* SELLING RATE */}
+                    <td className="px-4 py-3 text-sm font-semibold text-foreground">
+                      ₹{p.selling_rate.toFixed(2)}
+                    </td>
+
+                    {/* RATE EXCLUDING TAX */}
                     <td className="px-4 py-3 text-sm font-medium text-muted-foreground">
                       ₹{p.rate.toFixed(2)}
                     </td>
@@ -849,7 +869,7 @@ export function Products({
               {filtered.length === 0 && (
                 <tr>
                   <td
-                    colSpan={13}
+                    colSpan={14}
                     className="px-4 py-12 text-center text-muted-foreground text-sm"
                   >
                     No products found
