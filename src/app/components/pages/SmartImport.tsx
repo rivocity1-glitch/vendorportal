@@ -1099,6 +1099,22 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
 
                       <td className="px-4 py-2">
                         <input
+                          value={item.variant || ""}
+                          onChange={e => updateItemField(item.id, "variant", e.target.value)}
+                          className={inputClass}
+                        />
+                      </td>
+
+                      <td className="px-4 py-2">
+                        <input
+                          value={item.packagingType || ""}
+                          onChange={e => updateItemField(item.id, "packagingType", e.target.value)}
+                          className={inputClass}
+                        />
+                      </td>
+
+                      <td className="px-4 py-2">
+                        <input
                           value={
                             item.hsnCode ||
                             item.hsn ||
