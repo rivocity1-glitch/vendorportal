@@ -158,6 +158,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
     category_id: "",
     price: "",
     cost_price: "",
+    ptr: "",
     mrp: "",
     gst_slab: "5",
     batch_number: "",
@@ -181,7 +182,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
     let cancelled = false;
     const hydrateProduct = async () => {
       if (!product?.id) {
-        setForm({ name: "", brand: "", category_id: "", price: "", cost_price: "", mrp: "", gst_slab: "5", batch_number: "", expiry_date: "", weightValue: "", weightUnit: "Pcs", description: "", stock: "", sku: "", barcode: "", is_exclusive: false, allow_loose_quantity: false, loose_min_quantity: "100", loose_max_quantity: "5000", loose_step_quantity: "100", loose_unit: "Pcs" });
+        setForm({ name: "", brand: "", category_id: "", price: "", cost_price: "", ptr: "", mrp: "", gst_slab: "5", batch_number: "", expiry_date: "", weightValue: "", weightUnit: "Pcs", description: "", stock: "", sku: "", barcode: "", is_exclusive: false, allow_loose_quantity: false, loose_min_quantity: "100", loose_max_quantity: "5000", loose_step_quantity: "100", loose_unit: "Pcs" });
         setImageUrl("");
         setImageFiles([]);
         setImageFile(null);
@@ -221,7 +222,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
 
       setForm({
         name: String(product.name || ""), brand: String(product.brand || ""), category_id: String(product.category_id || ""),
-        price: product.price == null ? "" : String(product.price), cost_price: product.cost_price == null ? "" : String(product.cost_price), mrp: product.mrp == null ? "" : String(product.mrp),
+        price: product.selling_rate == null ? (product.price == null ? "" : String(product.price)) : String(product.selling_rate), cost_price: product.cost_price == null ? "" : String(product.cost_price), ptr: product.ptr == null ? "" : String(product.ptr), mrp: product.mrp == null ? "" : String(product.mrp),
         gst_slab: String(product.gst_slab ?? "5").replace(/%/g, "").trim() || "5",
         batch_number: String(product.batch_number || ""), expiry_date: product.expiry_date ? String(product.expiry_date).slice(0, 10) : "",
         weightValue: parsedWeightValue,
@@ -422,7 +423,9 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
         brand: form.brand.trim() || null,
         category_id: selectedCategory.id,
         price: parseFloat(form.price),
+        selling_rate: parseFloat(form.price),
         cost_price: parseFloat(form.cost_price),
+        ptr: form.ptr.trim() === "" ? null : parseFloat(form.ptr),
         mrp: parseFloat(form.mrp),
         gst_slab: `${numericGst}%`,
         gst_rate: numericGst,
@@ -600,10 +603,11 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
                 {categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
               </select>
             </div>
-            <div className="grid grid-cols-3 gap-3">
-              <div><label className="block text-xs font-semibold text-muted-foreground mb-1 uppercase tracking-wider">Wholesale (Cost) *</label><input type="number" step="0.01" required placeholder="0.00" value={form.cost_price} onChange={e => handleField("cost_price", e.target.value)} className="w-full h-10 px-3 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-[#10B981]" /></div>
-              <div><label className="block text-xs font-semibold text-muted-foreground mb-1 uppercase tracking-wider">Selling Price *</label><input type="number" step="0.01" required placeholder="0.00" value={form.price} onChange={e => handleField("price", e.target.value)} className="w-full h-10 px-3 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-[#10B981]" /></div>
-              <div><label className="block text-xs font-semibold text-muted-foreground mb-1 uppercase tracking-wider">MRP *</label><input type="number" step="0.01" required placeholder="0.00" value={form.mrp} onChange={e => handleField("mrp", e.target.value)} className="w-full h-10 px-3 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-[#10B981]" /></div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div><label className="block text-xs font-semibold text-muted-foreground mb-1 uppercase tracking-wider">Purchase / Cost *</label><input type="number" step="0.01" min="0" required placeholder="0.00" value={form.cost_price} onChange={e => handleField("cost_price", e.target.value)} className="w-full h-10 px-3 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-[#10B981]" /></div>
+              <div><label className="block text-xs font-semibold text-muted-foreground mb-1 uppercase tracking-wider">PTR</label><input type="number" step="0.01" min="0" placeholder="Optional" value={form.ptr} onChange={e => handleField("ptr", e.target.value)} className="w-full h-10 px-3 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-[#10B981]" /></div>
+              <div><label className="block text-xs font-semibold text-muted-foreground mb-1 uppercase tracking-wider">Selling Rate *</label><input type="number" step="0.01" min="0" required placeholder="0.00" value={form.price} onChange={e => handleField("price", e.target.value)} className="w-full h-10 px-3 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-[#10B981]" /></div>
+              <div><label className="block text-xs font-semibold text-muted-foreground mb-1 uppercase tracking-wider">MRP *</label><input type="number" step="0.01" min="0" required placeholder="0.00" value={form.mrp} onChange={e => handleField("mrp", e.target.value)} className="w-full h-10 px-3 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-[#10B981]" /></div>
             </div>
             <div><label className="block text-xs font-semibold text-muted-foreground mb-1 uppercase tracking-wider">GST Slab *</label><select value={form.gst_slab} onChange={e => handleField("gst_slab", e.target.value)} className="w-full h-10 px-3 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-[#10B981]">{gstOptions.map(rate => <option key={rate} value={rate}>{rate}% GST slab</option>)}</select></div>
           </div>
