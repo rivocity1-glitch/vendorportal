@@ -57,7 +57,7 @@ export interface ProductMatch {
   productId: string;
   confidence: number;
   matchType: 'Exact' | 'Fuzzy' | 'None';
-  matchMethod?: 'normalized_name' | 'known_alias' | null;
+  matchMethod?: 'normalized_name' | 'known_alias' | 'barcode' | null;
 }
 
 export interface CategoryMatch {
