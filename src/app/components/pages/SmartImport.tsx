@@ -554,8 +554,9 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
 
       const toPayload = (item: ReviewItem) => ({
         name: item.name?.trim() || "",
-        // Preserve the vendor's submitted name; never replace it with the master name.
-        catalogProductId: item.catalogProductId || item.productMatch?.productId || null,
+        // Resolve again at save time so edited identity fields cannot reuse a stale match.
+        // The vendor's submitted name remains unchanged in the listing payload.
+        catalogProductId: null,
         brand: item.brand?.trim() || null,
         description: item.description?.trim() || null,
         categoryId: item.category || item.categoryId || null,
