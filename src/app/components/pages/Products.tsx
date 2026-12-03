@@ -50,13 +50,6 @@ function getPrimaryProductImage(value: unknown): string | null {
   return getProductImageUrls(value)[0] || null;
 }
 
-const statusStyles: Record<string, string> = {
-  Active: "bg-[#D1FAE5] text-[#065F46]",
-  "Low Stock": "bg-[#FEF3C7] text-[#92400E]",
-  "Out of Stock": "bg-[#FEE2E2] text-[#991B1B]",
-  Draft: "bg-muted text-muted-foreground",
-};
-
 export function Products({
   onNavigate,
 }: {
@@ -270,16 +263,6 @@ export function Products({
           const resolvedImageUrl = resolvedImageUrls.length ? JSON.stringify(resolvedImageUrls.slice(0, 5)) : p.image_url;
           const currentStock = Number(p.stock ?? 0);
 
-          let evaluatedStatus = "Active";
-
-          if (currentStock === 0) {
-            evaluatedStatus = "Out of Stock";
-          } else if (
-            currentStock <= Number(p.low_stock_threshold ?? 5)
-          ) {
-            evaluatedStatus = "Low Stock";
-          }
-
           const itemGst = parseFloat(p.gst_slab) || 0;
           const itemPrice = parseFloat(p.price) || 0;
 
@@ -304,8 +287,12 @@ export function Products({
             rate: calculatedRate,
 
             stock: currentStock,
-
-            status: p.status || evaluatedStatus,
+            isActive: String(p.status || "").toLowerCase() === "active",
+            status: String(p.status || "").toLowerCase() === "active" ? "Active" : "Inactive",
+            availabilityReasons: [
+              !(Number(p.price) > 0) ? "Selling price is missing or zero." : null,
+              !(currentStock > 0) ? "Stock quantity is zero." : null,
+            ].filter(Boolean),
 
             expiry_date: p.expiry_date || null,
 
@@ -385,6 +372,46 @@ export function Products({
     );
 
     return matchedCategory?.id;
+  };
+
+  const handleToggleProductStatus = async (product: any) => {
+    const nextStatus = product.isActive ? "inactive" : "active";
+    const reasons = product.availabilityReasons || [];
+
+    if (nextStatus === "active" && reasons.length > 0) {
+      window.alert(
+        `This product cannot be activated yet:\\n\\n${reasons.map((reason: string) => `• ${reason}`).join("\\n")}\\n\\nEdit the product details, save the missing information, then try again.`
+      );
+      return;
+    }
+
+    try {
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError || !authData.user) throw authError || new Error("Vendor session not found.");
+
+      const { data: vendor, error: vendorError } = await supabase
+        .from("vendors")
+        .select("id")
+        .eq("auth_user_id", authData.user.id)
+        .single();
+      if (vendorError || !vendor) throw vendorError || new Error("Vendor profile not found.");
+
+      const { data, error } = await supabase
+        .from("products")
+        .update({ status: nextStatus, updated_at: new Date().toISOString() })
+        .eq("id", product.id)
+        .eq("vendor_id", vendor.id)
+        .select("id, status")
+        .single();
+
+      if (error) throw error;
+      if (!data || data.status !== nextStatus) throw new Error("Product status was not updated.");
+
+      await fetchLiveProducts();
+    } catch (err) {
+      console.error("Could not update product availability:", err);
+      window.alert("Could not update product availability. Please try again.");
+    }
   };
 
   const handleMoveToInventory = async (id: string) => {
@@ -710,16 +737,30 @@ export function Products({
 
                     {/* STATUS */}
                     <td className="px-4 py-3">
-                      <span
-                        className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                          statusStyles[
-                            p.status
-                          ] ||
-                          "bg-muted text-foreground"
-                        }`}
-                      >
-                        {p.status}
-                      </span>
+                      <div className="flex flex-col items-start gap-1">
+                        <span
+                          className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+                            p.isActive
+                              ? "bg-[#D1FAE5] text-[#065F46]"
+                              : "bg-[#FEE2E2] text-[#991B1B]"
+                          }`}
+                        >
+                          {p.isActive ? "Active" : "Inactive"}
+                        </span>
+                        {!p.isActive && p.availabilityReasons.length > 0 && (
+                          <div className="max-w-[220px] text-[11px] text-amber-700 space-y-0.5">
+                            {p.availabilityReasons.map((reason: string) => (
+                              <p key={reason}>• {reason}</p>
+                            ))}
+                          </div>
+                        )}
+                        {!p.isActive && p.availabilityReasons.length === 0 && (
+                          <span className="text-[11px] text-muted-foreground">Hidden by vendor</span>
+                        )}
+                        {p.isActive && p.stock > 0 && p.stock <= Number(p.low_stock_threshold ?? 5) && (
+                          <span className="text-[11px] text-amber-700">Low stock</span>
+                        )}
+                      </div>
                     </td>
 
                     {/* ACTIONS */}
@@ -734,9 +775,29 @@ export function Products({
                               productIndex: filtered.findIndex((item) => item.id === p.id)
                             })
                           }
+                          title="Edit product details"
                           className="w-7 h-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-[#10B981] hover:bg-[#ECFDF5]"
                         >
                           <Edit2 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleProductStatus(p)}
+                          disabled={!p.isActive && p.availabilityReasons.length > 0}
+                          title={
+                            !p.isActive && p.availabilityReasons.length > 0
+                              ? `Cannot activate: ${p.availabilityReasons.join(" ")}`
+                              : p.isActive ? "Deactivate product" : "Activate product"
+                          }
+                          className={`h-7 px-2 rounded-md text-[11px] font-semibold border transition-colors ${
+                            p.isActive
+                              ? "border-red-200 text-red-700 hover:bg-red-50"
+                              : p.availabilityReasons.length > 0
+                                ? "border-border text-muted-foreground opacity-50 cursor-not-allowed"
+                                : "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
+                          }`}
+                        >
+                          {p.isActive ? "Deactivate" : "Activate"}
                         </button>
 
                         {categoryLabel.trim().toLowerCase() === "fashion" && (
