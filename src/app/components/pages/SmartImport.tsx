@@ -610,7 +610,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
             {
               p_name: payload.name,
               p_brand: payload.brand,
-              p_pack_size: payload.weight || payload.packSize,
+              p_pack_size: payload.packSize || payload.weight,
               p_unit: payload.unit,
               p_variant: payload.productVariant,
               p_barcode: payload.barcode,
@@ -1154,6 +1154,9 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                         ],
                         ["barcode", item.barcode],
                         ["sku", item.sku],
+                        ["packSize", item.packSize],
+                        ["packagingType", item.packagingType],
+                        ["variant", item.variant],
                         ["weight", item.weight],
                         ["subcategory", item.subcategory],
                         ["purchaseRate", item.purchaseRate],
