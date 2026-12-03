@@ -22,6 +22,7 @@ export interface ParsedProduct {
   subcategory?: string | null;
   variant?: string | null;
   packSize?: string | null;
+  packagingType?: string | null;
   lowStockThreshold?: number | null;
   notes?: string | null;
   prescriptionRequired?: boolean | null;
