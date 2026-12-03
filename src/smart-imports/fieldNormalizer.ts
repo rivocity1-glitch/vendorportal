@@ -12,8 +12,9 @@ function normalizeHeaderKey(header: string): string {
 
   // Product identity
   if (['subcategoryname'].includes(clean)) return 'subcategory';
-  if (['variantname', 'productvariant'].includes(clean)) return 'variant';
-  if (['packsize', 'netsize', 'netquantity', 'packquantity', 'quantityperpack'].includes(clean)) return 'packSize';
+  if (['variantname', 'productvariant', 'flavour', 'flavor', 'colour', 'color'].includes(clean)) return 'variant';
+  if (['packagingtype', 'packagetype', 'containertype', 'packtype', 'packaging', 'container'].includes(clean)) return 'packagingType';
+  if (['packsize', 'netsize', 'netquantity', 'packquantity', 'quantityperpack', 'netcontent'].includes(clean)) return 'packSize';
   if (['mrpinr', 'printedmrp'].includes(clean)) return 'mrp';
   if (['brandid', 'canonicalbrandid'].includes(clean)) return 'brandId';
   if (['brand', 'brandname', 'productbrand'].includes(clean)) return 'brand';
