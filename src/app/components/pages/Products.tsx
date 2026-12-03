@@ -50,13 +50,6 @@ function getPrimaryProductImage(value: unknown): string | null {
   return getProductImageUrls(value)[0] || null;
 }
 
-const statusStyles: Record<string, string> = {
-  Active: "bg-[#D1FAE5] text-[#065F46]",
-  "Low Stock": "bg-[#FEF3C7] text-[#92400E]",
-  "Out of Stock": "bg-[#FEE2E2] text-[#991B1B]",
-  Draft: "bg-muted text-muted-foreground",
-};
-
 export function Products({
   onNavigate,
 }: {
@@ -270,16 +263,6 @@ export function Products({
           const resolvedImageUrl = resolvedImageUrls.length ? JSON.stringify(resolvedImageUrls.slice(0, 5)) : p.image_url;
           const currentStock = Number(p.stock ?? 0);
 
-          let evaluatedStatus = "Active";
-
-          if (currentStock === 0) {
-            evaluatedStatus = "Out of Stock";
-          } else if (
-            currentStock <= Number(p.low_stock_threshold ?? 5)
-          ) {
-            evaluatedStatus = "Low Stock";
-          }
-
           const itemGst = parseFloat(p.gst_slab) || 0;
           const itemPrice = parseFloat(p.price) || 0;
 
@@ -304,7 +287,6 @@ export function Products({
             rate: calculatedRate,
 
             stock: currentStock,
-            price: Number(p.price || 0),
             isActive: String(p.status || "").toLowerCase() === "active",
             status: String(p.status || "").toLowerCase() === "active" ? "Active" : "Inactive",
             availabilityReasons: [
