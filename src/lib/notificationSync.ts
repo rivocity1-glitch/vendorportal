@@ -34,8 +34,19 @@ export function startNotificationSync(
     return;
   }
 
-  if (activeChannel) {
+  // Reuse the channel only when it belongs to this exact recipient.
+  // A changed vendor/session must never keep listening on the previous channel.
+  if (
+    activeChannel &&
+    activeRecipientId === recipientId &&
+    activeRecipientType === recipientType
+  ) {
+    activeCallbacks = callbacks;
     return;
+  }
+
+  if (activeChannel) {
+    stopNotificationSync();
   }
 
   activeRecipientId = recipientId;
@@ -64,7 +75,12 @@ export function startNotificationSync(
               if (activeCallbacks.onInsert) activeCallbacks.onInsert(payload.new);
               break;
             case "UPDATE":
-              if (activeCallbacks.onUpdate) activeCallbacks.onUpdate(payload.new);
+              // Soft-deleted notifications should disappear from the inbox.
+              if ((payload.new as any)?.deleted_at) {
+                if (activeCallbacks.onDelete) activeCallbacks.onDelete(payload.new);
+              } else if (activeCallbacks.onUpdate) {
+                activeCallbacks.onUpdate(payload.new);
+              }
               break;
             case "DELETE":
               if (activeCallbacks.onDelete) activeCallbacks.onDelete(payload.old);
