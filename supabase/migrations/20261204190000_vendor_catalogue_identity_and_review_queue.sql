@@ -319,7 +319,18 @@ BEGIN
       nullif(trim(v_item->>'sku'), ''), v_pack, v_unit,
       v_variant, v_packaging, v_item, v_fingerprint
     )
-    ON CONFLICT (vendor_id, request_fingerprint) DO NOTHING;
+    ON CONFLICT (vendor_id, request_fingerprint) DO UPDATE
+    SET vendor_product_name = EXCLUDED.vendor_product_name,
+        brand = EXCLUDED.brand,
+        barcode = EXCLUDED.barcode,
+        sku = EXCLUDED.sku,
+        pack_size = EXCLUDED.pack_size,
+        unit = EXCLUDED.unit,
+        product_variant = EXCLUDED.product_variant,
+        packaging_type = EXCLUDED.packaging_type,
+        imported_payload = EXCLUDED.imported_payload,
+        updated_at = now()
+    WHERE public.vendor_catalogue_match_requests.status = 'pending';
 
     IF FOUND THEN
       v_submitted := v_submitted + 1;
