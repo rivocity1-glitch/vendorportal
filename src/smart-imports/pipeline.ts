@@ -160,7 +160,9 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
         p_brand: product.brand || null,
         p_pack_size: product.packSize || product.weight || null,
         p_unit: product.unit || null,
-        p_variant: product.variant || null
+        p_variant: product.variant || null,
+        p_barcode: product.barcode || null,
+        p_packaging_type: product.packagingType || null
       });
 
       if (error) {
