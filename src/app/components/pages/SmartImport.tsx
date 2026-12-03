@@ -951,7 +951,9 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
 
                     {[
                       ["Stock", "stock"],
-                      ["Packing", "packSize"],
+                      ["Pack Size", "packSize"],
+                      ["Variant", "variant"],
+                      ["Packaging", "packagingType"],
                       ["HSN Code", "hsnCode"],
                       ["GST %", "gstPercent"],
                       ["GST Slab", "gstSlab"],
@@ -1154,9 +1156,6 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                         ],
                         ["barcode", item.barcode],
                         ["sku", item.sku],
-                        ["packSize", item.packSize],
-                        ["packagingType", item.packagingType],
-                        ["variant", item.variant],
                         ["weight", item.weight],
                         ["subcategory", item.subcategory],
                         ["purchaseRate", item.purchaseRate],
