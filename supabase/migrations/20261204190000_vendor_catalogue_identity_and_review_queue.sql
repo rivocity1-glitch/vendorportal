@@ -46,7 +46,7 @@ BEGIN
     v_unit := 'ml';
   END IF;
 
-  RETURN trim(trailing '.' from trim(trailing '0' from v_amount::text)) || v_unit;
+  RETURN to_char(v_amount, 'FM999999999999990.################') || v_unit;
 END;
 $$;
 
@@ -298,3 +298,162 @@ $$;
 
 REVOKE ALL ON FUNCTION public.submit_vendor_catalogue_match_requests(jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.submit_vendor_catalogue_match_requests(jsonb) TO authenticated;
+
+
+-- Admin-only queue reader. Vendors cannot read other vendors' pending requests.
+CREATE OR REPLACE FUNCTION public.admin_list_vendor_catalogue_match_requests()
+RETURNS TABLE (
+  request_id uuid,
+  vendor_id uuid,
+  vendor_product_name text,
+  brand text,
+  barcode text,
+  sku text,
+  pack_size text,
+  unit text,
+  product_variant text,
+  packaging_type text,
+  imported_payload jsonb,
+  status text,
+  created_at timestamptz
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF auth.uid() IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.admin_users au WHERE au.auth_user_id = auth.uid()
+  ) THEN
+    RAISE EXCEPTION 'Admin access required';
+  END IF;
+
+  RETURN QUERY
+  SELECT r.id, r.vendor_id, r.vendor_product_name, r.brand, r.barcode, r.sku,
+    r.pack_size, r.unit, r.product_variant, r.packaging_type,
+    r.imported_payload, r.status, r.created_at
+  FROM public.vendor_catalogue_match_requests r
+  WHERE r.status = 'pending'
+  ORDER BY r.created_at ASC;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_decide_vendor_catalogue_match_request(
+  p_request_id uuid,
+  p_decision text,
+  p_universal_product_id uuid DEFAULT NULL,
+  p_review_note text DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_request public.vendor_catalogue_match_requests%ROWTYPE;
+  v_master public.universal_products%ROWTYPE;
+  v_payload jsonb;
+  v_product_id uuid;
+  v_price numeric;
+  v_stock numeric;
+BEGIN
+  IF auth.uid() IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.admin_users au WHERE au.auth_user_id = auth.uid()
+  ) THEN
+    RAISE EXCEPTION 'Admin access required';
+  END IF;
+
+  SELECT * INTO v_request
+  FROM public.vendor_catalogue_match_requests
+  WHERE id = p_request_id AND status = 'pending'
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Pending vendor catalogue request not found';
+  END IF;
+
+  IF p_decision = 'reject' THEN
+    UPDATE public.vendor_catalogue_match_requests
+    SET status = 'rejected', reviewed_by = auth.uid(),
+        reviewed_at = now(), review_note = p_review_note, updated_at = now()
+    WHERE id = p_request_id;
+    RETURN jsonb_build_object('request_id', p_request_id, 'status', 'rejected');
+  END IF;
+
+  IF p_decision <> 'approve' OR p_universal_product_id IS NULL THEN
+    RAISE EXCEPTION 'Choose approve with a master product ID, or reject';
+  END IF;
+
+  SELECT * INTO v_master
+  FROM public.universal_products
+  WHERE id = p_universal_product_id;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Selected master catalogue product does not exist';
+  END IF;
+
+  -- Guard against obvious identity conflicts even when an admin selects a link.
+  IF nullif(trim(v_request.brand), '') IS NOT NULL
+     AND nullif(trim(v_master.brand), '') IS NOT NULL
+     AND lower(trim(v_request.brand)) <> lower(trim(v_master.brand)) THEN
+    RAISE EXCEPTION 'Brand conflict: request and master product brands differ';
+  END IF;
+
+  IF nullif(trim(v_request.barcode), '') IS NOT NULL
+     AND nullif(trim(v_master.barcode), '') IS NOT NULL
+     AND regexp_replace(v_request.barcode, '[[:space:]]+', '', 'g')
+         <> regexp_replace(v_master.barcode, '[[:space:]]+', '', 'g') THEN
+    RAISE EXCEPTION 'Barcode conflict: request and master product barcodes differ';
+  END IF;
+
+  v_payload := v_request.imported_payload;
+  v_price := nullif(v_payload->>'sellingPrice', '')::numeric;
+  v_stock := coalesce(nullif(v_payload->>'stock', '')::numeric, 0);
+
+  INSERT INTO public.products (
+    vendor_id, universal_product_id, name, brand, description, category_id,
+    price, cost_price, mrp, stock, image_url, status, barcode, sku,
+    manufacturer, weight, unit, pack_size, product_variant, packaging_type,
+    purchase_rate, selling_rate, low_stock_threshold
+  ) VALUES (
+    v_request.vendor_id, v_master.id, v_request.vendor_product_name,
+    coalesce(v_request.brand, v_master.brand),
+    nullif(trim(v_payload->>'description'), ''),
+    CASE WHEN coalesce(v_payload->>'categoryId', '') ~* '^[0-9a-f-]{36}$'
+      THEN (v_payload->>'categoryId')::uuid ELSE NULL END,
+    v_price,
+    nullif(v_payload->>'costPrice', '')::numeric,
+    nullif(v_payload->>'mrp', '')::numeric,
+    v_stock,
+    (SELECT image_url FROM public.universal_products WHERE id = v_master.id),
+    CASE WHEN coalesce(v_price, 0) > 0 AND v_stock > 0 THEN 'active' ELSE 'inactive' END,
+    v_request.barcode, v_request.sku,
+    nullif(trim(v_payload->>'manufacturer'), ''),
+    coalesce(v_request.pack_size, nullif(trim(v_payload->>'weight'), '')),
+    v_request.unit, v_request.pack_size, v_request.product_variant, v_request.packaging_type,
+    coalesce(nullif(v_payload->>'purchaseRate', '')::numeric, nullif(v_payload->>'costPrice', '')::numeric),
+    v_price,
+    coalesce(nullif(v_payload->>'lowStockThreshold', '')::integer, 5)
+  )
+  RETURNING id INTO v_product_id;
+
+  UPDATE public.vendor_catalogue_match_requests
+  SET status = 'approved', linked_universal_product_id = v_master.id,
+      reviewed_by = auth.uid(), reviewed_at = now(),
+      review_note = p_review_note, updated_at = now()
+  WHERE id = p_request_id;
+
+  RETURN jsonb_build_object(
+    'request_id', p_request_id,
+    'status', 'approved',
+    'product_id', v_product_id,
+    'universal_product_id', v_master.id
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.admin_list_vendor_catalogue_match_requests() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.admin_decide_vendor_catalogue_match_request(uuid,text,uuid,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.admin_list_vendor_catalogue_match_requests() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_decide_vendor_catalogue_match_request(uuid,text,uuid,text) TO authenticated;
