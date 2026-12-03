@@ -133,10 +133,10 @@ BEGIN
 
     IF v_match_count = 1 THEN
       RETURN QUERY SELECT v_match_id, 'barcode'::text;
-      RETURN;
-    ELSIF v_match_count > 1 THEN
-      RETURN;
     END IF;
+    -- If a barcode was supplied but did not resolve uniquely, do not fall back
+    -- to a name match: that could silently link a conflicting barcode to a SKU.
+    RETURN;
   END IF;
 
   -- Without a barcode, every identity dimension must match. Missing pack,
