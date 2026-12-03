@@ -27,7 +27,7 @@ DECLARE
   v_unit text;
 BEGIN
   IF v_value = '' THEN RETURN ''; END IF;
-  v_parts := regexp_match(v_value, '^([0-9]+(?:[.][0-9]+)?)\\s*(ml|millilit(?:er|re)s?|l|ltr|lit(?:er|re)s?|g|gm|gms|gram(?:s)?|kg|kilogram(?:s)?)$');
+  v_parts := regexp_match(v_value, '^([0-9]+(?:[.][0-9]+)?)\s*(ml|millilit(?:er|re)s?|l|ltr|lit(?:er|re)s?|g|gm|gms|gram(?:s)?|kg|kilogram(?:s)?)$');
   IF v_parts IS NULL THEN
     RETURN regexp_replace(v_value, '[[:space:]]+', '', 'g');
   END IF;
