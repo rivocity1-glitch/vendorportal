@@ -215,7 +215,7 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.resolve_vendor_import_master(text,text,text,text,text,text,text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.resolve_vendor_import_master(text,text,text,text,text,text,text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.resolve_vendor_import_master(text,text,text,text,text,text,text) TO authenticated;
 
 -- Pending submissions preserve the vendor's original product name and all
@@ -335,7 +335,7 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.submit_vendor_catalogue_match_requests(jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.submit_vendor_catalogue_match_requests(jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.submit_vendor_catalogue_match_requests(jsonb) TO authenticated;
 
 
@@ -541,7 +541,7 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.admin_list_vendor_catalogue_match_requests() FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.admin_decide_vendor_catalogue_match_request(uuid,text,uuid,text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.admin_list_vendor_catalogue_match_requests() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.admin_decide_vendor_catalogue_match_request(uuid,text,uuid,text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.admin_list_vendor_catalogue_match_requests() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_decide_vendor_catalogue_match_request(uuid,text,uuid,text) TO authenticated;
