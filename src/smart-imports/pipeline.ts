@@ -141,7 +141,7 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
     productId: string;
     confidence: number;
     matchType: 'Exact' | 'Fuzzy' | 'None';
-    matchMethod?: 'normalized_name' | 'known_alias' | null;
+    matchMethod?: 'normalized_name' | 'known_alias' | 'barcode' | null;
   }>();
 
   // Keep requests small for the first single-vendor rollout. The SQL resolver
@@ -160,7 +160,9 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
         p_brand: product.brand || null,
         p_pack_size: product.packSize || product.weight || null,
         p_unit: product.unit || null,
-        p_variant: product.variant || null
+        p_variant: product.variant || null,
+        p_barcode: product.barcode || null,
+        p_packaging_type: product.packagingType || null
       });
 
       if (error) {
@@ -171,11 +173,13 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
       const productId = match?.universal_product_id
         ? String(match.universal_product_id)
         : '';
-      const matchMethod = match?.match_method === 'known_alias'
-        ? 'known_alias'
-        : match?.match_method === 'normalized_name'
-          ? 'normalized_name'
-          : null;
+      const matchMethod = match?.match_method === 'barcode'
+        ? 'barcode'
+        : match?.match_method === 'known_alias'
+          ? 'known_alias'
+          : match?.match_method === 'normalized_name'
+            ? 'normalized_name'
+            : null;
       engineMatches.set(offset + localIndex, productId
         ? { productId, confidence: 1, matchType: 'Exact', matchMethod }
         : { productId: '', confidence: 0, matchType: 'None', matchMethod: null });

@@ -554,6 +554,8 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
 
       const toPayload = (item: ReviewItem) => ({
         name: item.name?.trim() || "",
+        // Resolve again at save time so edited identity fields cannot reuse a stale match.
+        // The vendor's submitted name remains unchanged in the listing payload.
         catalogProductId: null,
         brand: item.brand?.trim() || null,
         description: item.description?.trim() || null,
@@ -573,6 +575,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         weight: item.weight?.trim() || null,
         unit: item.unit?.trim() || null,
         productVariant: item.variant?.trim() || null,
+        packagingType: item.packagingType?.trim() || null,
         packSize: item.packSize?.trim() || null,
         batch: item.batch?.trim() || null,
         expiry: item.expiry || null,
@@ -595,37 +598,56 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
       // Supabase RPC. No Edge Function, browser API key, or master-row read is used.
       // The resolver returns an ID only when the complete product identity has one
       // unambiguous exact match; uncertain products remain unlinked.
-      const resolvedPayloads = await Promise.all(selectedItems.map(async item => {
+      const matchedPayloads: any[] = [];
+      const pendingCatalogueRequests: any[] = [];
+
+      for (const item of selectedItems) {
         const payload = toPayload(item);
-        if (payload.catalogProductId) return payload;
 
-        const { data: matchData, error: matchError } = await supabase.rpc(
-          "resolve_vendor_import_master",
-          {
-            p_name: payload.name,
-            p_brand: payload.brand,
-            p_pack_size: payload.weight || payload.packSize,
-            p_unit: payload.unit,
-            p_variant: payload.productVariant
-          }
-        );
-
-        if (matchError) {
-          throw new Error(
-            `Catalogue matching failed for "${payload.name}": ${matchError.message}`
+        if (!payload.catalogProductId) {
+          const { data: matchData, error: matchError } = await supabase.rpc(
+            "resolve_vendor_import_master",
+            {
+              p_name: payload.name,
+              p_brand: payload.brand,
+              p_pack_size: payload.packSize || payload.weight,
+              p_unit: payload.unit,
+              p_variant: payload.productVariant,
+              p_barcode: payload.barcode,
+              p_packaging_type: payload.packagingType
+            }
           );
+
+          if (matchError) {
+            throw new Error(
+              `Catalogue matching failed for "${payload.name}": ${matchError.message}`
+            );
+          }
+
+          const match = Array.isArray(matchData) ? matchData[0] : matchData;
+          if (match?.universal_product_id) {
+            payload.catalogProductId = String(match.universal_product_id);
+          }
         }
 
-        const match = Array.isArray(matchData) ? matchData[0] : matchData;
-        return match?.universal_product_id
-          ? { ...payload, catalogProductId: String(match.universal_product_id) }
-          : payload;
-      }));
+        if (payload.catalogProductId) matchedPayloads.push(payload);
+        else pendingCatalogueRequests.push(payload);
+      }
 
-      // Keep payloads bounded. Each batch is handled in one database transaction
-      // per product, avoiding thousands of individual browser-to-database calls.
-      for (let offset = 0; offset < resolvedPayloads.length; offset += 100) {
-        const batch = resolvedPayloads.slice(offset, offset + 100);
+      let pendingReviewCount = 0;
+      if (pendingCatalogueRequests.length > 0) {
+        const { data: pendingResult, error: pendingError } = await supabase.rpc(
+          "submit_vendor_catalogue_match_requests",
+          { p_requests: pendingCatalogueRequests }
+        );
+        if (pendingError) throw pendingError;
+        pendingReviewCount = Number(pendingResult?.submitted || 0);
+      }
+
+      // Only confirmed master matches become vendor listings. Unknown products
+      // are queued for admin review and do not create master catalogue rows.
+      for (let offset = 0; offset < matchedPayloads.length; offset += 100) {
+        const batch = matchedPayloads.slice(offset, offset + 100);
         const { data, error: batchError } = await supabase.rpc("import_vendor_products_batch", {
           p_products: batch
         });
@@ -647,6 +669,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         `- Added vendor listings: ${totals.added_vendor_listings}\n` +
         `- Updated vendor listings: ${totals.updated_vendor_listings}\n` +
         `- New shared catalogue products: ${totals.new_shared_catalogue_products}\n` +
+        `- Submitted for catalogue review: ${pendingReviewCount}\n` +
         `- Kept inactive (missing selling price or stock): ${totals.inactive_vendor_listings}\n` +
         `- Failed: ${totals.failed}` +
         (errors.length ? `\n\nFirst error: ${errors[0].name || "Product"} — ${errors[0].error || "Unknown error"}` : "")
@@ -928,7 +951,9 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
 
                     {[
                       ["Stock", "stock"],
-                      ["Packing", "packSize"],
+                      ["Pack Size", "packSize"],
+                      ["Variant", "variant"],
+                      ["Packaging", "packagingType"],
                       ["HSN Code", "hsnCode"],
                       ["GST %", "gstPercent"],
                       ["GST Slab", "gstSlab"],
@@ -945,7 +970,9 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                       ["Weight", "weight"],
                       ["Subcategory", "subcategory"],
                       ["Purchase Rate", "purchaseRate"],
-                      ["Selling Price", "sellingPrice"],
+                      ["PTR", "ptr"],
+                      ["PTS", "pts"],
+                      ["Selling Rate", "sellingPrice"],
                       ["MRP", "mrp"]
                     ].map(([label]) => (
                       <th
@@ -1074,6 +1101,22 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
 
                       <td className="px-4 py-2">
                         <input
+                          value={item.variant || ""}
+                          onChange={e => updateItemField(item.id, "variant", e.target.value)}
+                          className={inputClass}
+                        />
+                      </td>
+
+                      <td className="px-4 py-2">
+                        <input
+                          value={item.packagingType || ""}
+                          onChange={e => updateItemField(item.id, "packagingType", e.target.value)}
+                          className={inputClass}
+                        />
+                      </td>
+
+                      <td className="px-4 py-2">
+                        <input
                           value={
                             item.hsnCode ||
                             item.hsn ||
@@ -1134,6 +1177,8 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                         ["weight", item.weight],
                         ["subcategory", item.subcategory],
                         ["purchaseRate", item.purchaseRate],
+                        ["ptr", item.ptr],
+                        ["pts", item.pts],
                         ["sellingPrice", item.sellingPrice],
                         ["mrp", item.mrp]
                       ].map(([field, value]) => (
@@ -1148,6 +1193,8 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                                 "sgst",
                                 "igst",
                                 "purchaseRate",
+                                "ptr",
+                                "pts",
                                 "sellingPrice",
                                 "mrp"
                               ].includes(String(field))

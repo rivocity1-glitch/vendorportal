@@ -22,6 +22,7 @@ export interface ParsedProduct {
   subcategory?: string | null;
   variant?: string | null;
   packSize?: string | null;
+  packagingType?: string | null;
   lowStockThreshold?: number | null;
   notes?: string | null;
   prescriptionRequired?: boolean | null;
@@ -56,7 +57,7 @@ export interface ProductMatch {
   productId: string;
   confidence: number;
   matchType: 'Exact' | 'Fuzzy' | 'None';
-  matchMethod?: 'normalized_name' | 'known_alias' | null;
+  matchMethod?: 'normalized_name' | 'known_alias' | 'barcode' | null;
 }
 
 export interface CategoryMatch {
