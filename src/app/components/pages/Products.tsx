@@ -275,6 +275,9 @@ export function Products({
             brand: p.brand || "",
             manufacturer: p.manufacturer || "",
             variant: p.variant || p.pack_size || p.packaging || "",
+            pack_size: p.pack_size || null,
+            product_variant: p.product_variant || null,
+            packaging_type: p.packaging_type || null,
             universal_product_id: p.universal_product_id || null,
 
             /*
@@ -711,7 +714,12 @@ export function Products({
                         {categoryLabel}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-sm text-muted-foreground">{p.variant || "—"}</td>
+                    <td className="px-4 py-3 text-xs text-muted-foreground">
+                      <div className="min-w-[110px]">
+                        <div className="font-medium text-foreground">{[p.product_variant, p.pack_size || p.variant].filter((value, index, all) => !!value && all.indexOf(value) === index).join(" · ") || "—"}</div>
+                        {p.packaging_type && <div className="mt-0.5 text-[11px] text-muted-foreground">{p.packaging_type}</div>}
+                      </div>
+                    </td>
                     <td className="px-4 py-3 text-xs font-mono text-muted-foreground">{p.sku || "—"}</td>
                     <td className="px-4 py-3 text-xs font-mono text-muted-foreground">{p.barcode || "—"}</td>
                     <td className="px-4 py-3 text-sm text-muted-foreground">{p.manufacturer || "—"}</td>
