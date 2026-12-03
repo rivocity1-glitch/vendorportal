@@ -194,6 +194,7 @@ export async function parseCsvFile(file: File): Promise<ParsedProduct[]> {
           const productCategory = String(normalized.productCategory ?? '').trim() || null;
           const subcategory = isLegacyRivoLayout ? null : (String(normalized.subcategory ?? '').trim() || null);
           const variant = String(normalized.variant ?? '').trim() || null;
+          const packagingType = String(normalized.packagingType ?? '').trim() || null;
           const productDescription = String(normalized.description ?? '').trim() || null;
           const packSize = String(normalized.packSize ?? '').trim() || null;
           const categoryId = String(normalized.categoryId ?? '').trim() || null;
@@ -232,7 +233,9 @@ export async function parseCsvFile(file: File): Promise<ParsedProduct[]> {
             productCategory,
             subcategory,
             variant,
-            packSize: packSize || variant,
+            packagingType,
+            // Pack size is a physical quantity, not a flavour/variant or selling UOM.
+            packSize,
             barcode: String(normalized.barcode ?? '').trim() || null,
             sku: String(normalized.sku ?? '').trim() || null,
             gstRate: gst,
