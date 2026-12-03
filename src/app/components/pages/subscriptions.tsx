@@ -386,20 +386,17 @@ export default function Subscriptions() {
     setActionLoading(true);
     setPaymentError('');
     try {
-      const targetPlanLower = payModal.planName.toLowerCase();
-      
-      // Load specific plan profile constraints configuration cleanly from subscription_plans master definitions
-      const planMasterSpec = masterPlans.find(p => String(p.plan_name).toLowerCase() === targetPlanLower);
+      const targetPlanLower = payModal.planName.trim().toLowerCase();
 
-      if (!planMasterSpec) {
-        throw new Error(`Master configuration profile for plan '${payModal.planName}' was not established inside the database mappings data.`);
-      }
-
+      // The payment request only records the vendor's requested plan and UTR.
+      // Master plan configuration is validated and applied by Admin when the
+      // payment is reviewed. Do not block request submission when the plan
+      // catalogue query is empty or temporarily unavailable.
       const { error: reqError } = await supabase
         .from('subscription_payment_requests')
         .insert([{
           vendor_id: vendorId,
-          plan_name: payModal.planName,
+          plan_name: targetPlanLower,
           amount: payModal.price,
           utr_number: utrNumber.trim(),
           status: 'pending',
