@@ -716,7 +716,7 @@ export function Products({
                     </td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">
                       <div className="min-w-[110px]">
-                        <div className="font-medium text-foreground">{[p.product_variant, p.pack_size || p.variant].filter((value, index, all) => !!value && all.indexOf(value) === index).join(" · ") || "—"}</div>
+                        <div className="font-medium text-foreground">{[p.product_variant, p.pack_size || p.variant].filter((value, index, all) => !!value && all.indexOf(value) === index).join(" | ") || "—"}</div>
                         {p.packaging_type && <div className="mt-0.5 text-[11px] text-muted-foreground">{p.packaging_type}</div>}
                       </div>
                     </td>
