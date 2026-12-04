@@ -554,9 +554,9 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
 
       const toPayload = (item: ReviewItem) => ({
         name: item.name?.trim() || "",
-        // Resolve again at save time so edited identity fields cannot reuse a stale match.
-        // The vendor's submitted name remains unchanged in the listing payload.
-        catalogProductId: null,
+        // Preserve an exported catalogue ID; it is revalidated against the
+        // edited brand, pack size, variant and packaging before import.
+        catalogProductId: item.catalogProductId?.trim() || null,
         brand: item.brand?.trim() || null,
         description: item.description?.trim() || null,
         categoryId: item.category || item.categoryId || null,
@@ -603,6 +603,31 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
 
       for (const item of selectedItems) {
         const payload = toPayload(item);
+
+        if (payload.catalogProductId) {
+          const { data: idMatchData, error: idMatchError } = await supabase.rpc(
+            "resolve_vendor_import_catalogue_id",
+            {
+              p_catalog_product_id: payload.catalogProductId,
+              p_brand: payload.brand,
+              p_pack_size: payload.packSize || payload.weight,
+              p_unit: payload.unit,
+              p_variant: payload.productVariant,
+              p_packaging_type: payload.packagingType
+            }
+          );
+
+          if (idMatchError) {
+            throw new Error(
+              `Catalogue ID validation failed for "${payload.name}": ${idMatchError.message}`
+            );
+          }
+
+          const idMatch = Array.isArray(idMatchData) ? idMatchData[0] : idMatchData;
+          payload.catalogProductId = idMatch?.universal_product_id
+            ? String(idMatch.universal_product_id)
+            : null;
+        }
 
         if (!payload.catalogProductId) {
           const { data: matchData, error: matchError } = await supabase.rpc(
