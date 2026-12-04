@@ -35,7 +35,7 @@ export function ProductVariants({ onNavigate, initialProduct }: { onNavigate: (p
       setVendorId(vendor.id);
       const { data: categoryRows, error: categoryError } = await supabase.from("product_categories").select("id,name").eq("status", "active");
       if (categoryError) throw categoryError;
-      const fashionCategory = (categoryRows || []).find((category: any) => String(category.name || "").trim().toLowerCase() === "fashion");
+      const fashionCategory = (categoryRows || []).find((category: any) => /fashion|clothing/i.test(String(category.name || "")));
       if (!fashionCategory) { setProducts([]); setProductId(""); setNotice({type:"info", text:"Fashion category is not configured yet. Add an active Fashion category in the Admin catalogue before creating variants."}); return; }
       const { data, error } = await supabase.from("products").select("id,name,category_id,price,mrp,stock,sku").eq("vendor_id", vendor.id).eq("category_id", fashionCategory.id).order("name");
       if (error) throw error;
@@ -274,7 +274,12 @@ export function ProductVariants({ onNavigate, initialProduct }: { onNavigate: (p
     </div>
 
     <section className="rounded-xl border border-border bg-card p-4 space-y-4">
-      <div className="flex items-center justify-between"><div><h2 className="font-semibold text-sm">Variation groups</h2><p className="text-xs text-muted-foreground mt-1">Examples: Size = S, M, L; Colour = Black, White.</p></div><button type="button" onClick={addGroup} disabled={variants.some(v=>!!v.id)} className="h-9 px-3 rounded-lg bg-emerald-600 text-white text-xs font-semibold flex items-center gap-2 disabled:opacity-40"><Plus className="w-4 h-4"/>Add group</button></div>
+      <div className="flex items-center justify-between"><div><h2 className="font-semibold text-sm">Size, colour & other options</h2><p className="text-xs text-muted-foreground mt-1">Create marketplace-style selectors. Each combination gets its own price and inventory.</p></div><button type="button" onClick={addGroup} disabled={variants.some(v=>!!v.id)} className="h-9 px-3 rounded-lg bg-emerald-600 text-white text-xs font-semibold flex items-center gap-2 disabled:opacity-40"><Plus className="w-4 h-4"/>Add group</button></div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => setGroups(current => current.some(g => g.name.trim().toLowerCase() === "size") ? current : [...current, {key:uid(),name:"Size",displayType:"button",values:"XS, S, M, L, XL, XXL, XXXL"}])} disabled={variants.some(v=>!!v.id)} className="h-8 px-3 rounded-lg border border-border text-xs font-medium hover:border-emerald-500 disabled:opacity-40">+ Standard clothing sizes</button>
+        <button type="button" onClick={() => setGroups(current => current.some(g => g.name.trim().toLowerCase() === "colour" || g.name.trim().toLowerCase() === "color") ? current : [...current, {key:uid(),name:"Colour",displayType:"color",values:"Black, White, Blue, Navy, Red, Green, Pink, Beige"}])} disabled={variants.some(v=>!!v.id)} className="h-8 px-3 rounded-lg border border-border text-xs font-medium hover:border-emerald-500 disabled:opacity-40">+ Common colours</button>
+        <button type="button" onClick={() => setGroups(current => current.some(g => g.name.trim().toLowerCase() === "material") ? current : [...current, {key:uid(),name:"Material",displayType:"dropdown",values:"Cotton, Polyester, Linen, Denim, Rayon"}])} disabled={variants.some(v=>!!v.id)} className="h-8 px-3 rounded-lg border border-border text-xs font-medium hover:border-emerald-500 disabled:opacity-40">+ Fabric / material</button>
+      </div>
       {groups.length === 0 && <div className="border border-dashed border-border rounded-lg p-6 text-center text-xs text-muted-foreground">No variation groups yet. Add Size, Colour, Material or another option.</div>}
       {groups.map((group,index) => <div key={group.key} className="grid grid-cols-1 md:grid-cols-[1fr_150px_2fr_auto] gap-2 items-end border border-border rounded-lg p-3">
         <label className="text-xs font-medium">Group name<input value={group.name} disabled={variants.some(v=>!!v.id)} onChange={e=>setGroup(group.key,{name:e.target.value})} placeholder="e.g. Size" className="mt-1 w-full h-9 px-2 border border-border rounded-md bg-background"/></label>
