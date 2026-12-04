@@ -828,8 +828,8 @@ export function Products({
                           {p.isActive ? "Deactivate" : "Activate"}
                         </button>
 
-                        {categoryLabel.trim().toLowerCase() === "fashion" && (
-                          <button type="button" onClick={() => onNavigate("product-variants", { product: p })} title="Manage fashion sizes, colours and variants" aria-label={`Manage fashion variants for ${p.name}`} className="h-7 px-2 rounded-md text-[10px] font-semibold border border-emerald-200 text-emerald-700 hover:bg-emerald-50">
+                        {/fashion|clothing/i.test(categoryLabel.trim()) && (
+                          <button type="button" onClick={() => onNavigate("product-variants", { product: p })} title="Manage clothing sizes, colours and variants" aria-label={`Manage clothing variants for ${p.name}`} className="h-7 px-2 rounded-md text-[10px] font-semibold border border-emerald-200 text-emerald-700 hover:bg-emerald-50">
                             Variants
                           </button>
                         )}
