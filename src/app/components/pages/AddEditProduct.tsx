@@ -564,6 +564,22 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
               <label className="block text-xs font-semibold text-muted-foreground mb-1 uppercase tracking-wider">Brand (optional)</label>
               <input type="text" placeholder="e.g., Tata, Amul, Everest" value={form.brand} onChange={e => handleField("brand", e.target.value)} className="w-full h-10 px-3 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-[#10B981]" />
             </div>
+            {/fashion|clothing/i.test(selectedCategoryName) && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 dark:bg-emerald-950/20 dark:border-emerald-900 p-4 space-y-2">
+                <div className="flex items-center gap-2">
+                  <span className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center text-sm font-bold">F</span>
+                  <div><h3 className="text-sm font-bold text-foreground">Fashion product setup</h3><p className="text-[11px] text-muted-foreground">Add the base clothing item here, then configure its sizes, colours and stock combinations.</p></div>
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-[11px] text-muted-foreground">
+                  <span className="rounded-lg bg-card border border-border p-2">👕 Apparel type: add in product name</span>
+                  <span className="rounded-lg bg-card border border-border p-2">📏 Size-wise inventory</span>
+                  <span className="rounded-lg bg-card border border-border p-2">🎨 Colour selectors</span>
+                  <span className="rounded-lg bg-card border border-border p-2">🏷️ Separate SKU and pricing</span>
+                </div>
+                {product?.id && <button type="button" onClick={() => onNavigate("product-variants", { product })} className="h-9 px-3 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700">Manage sizes & colours</button>}
+                {!product?.id && <p className="text-[11px] text-emerald-800 dark:text-emerald-300">Save this product first. You can then open its size and colour manager from the Products list.</p>}
+              </div>
+            )}
             <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 dark:bg-emerald-950/10 dark:border-emerald-900 p-3 space-y-2">
               <div>
                 <p className="text-xs font-bold text-foreground">Link to Rivo master catalogue</p>
