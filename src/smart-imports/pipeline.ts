@@ -155,15 +155,35 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
     if (namedChunk.length === 0) continue;
 
     await Promise.all(namedChunk.map(async ({ product, localIndex }) => {
-      const { data, error } = await supabase.rpc('resolve_vendor_import_master', {
-        p_name: product.name!.trim(),
-        p_brand: product.brand || null,
-        p_pack_size: product.packSize || product.weight || null,
-        p_unit: product.unit || null,
-        p_variant: product.variant || null,
-        p_barcode: product.barcode || null,
-        p_packaging_type: product.packagingType || null
-      });
+      let data: any = null;
+      let error: any = null;
+
+      // A catalogue ID from an exported Rivo CSV is a strong candidate, but
+      // validate brand, pack size, variant and packaging before trusting it.
+      if (product.catalogProductId) {
+        const validated = await supabase.rpc('resolve_vendor_import_catalogue_id', {
+          p_catalog_product_id: product.catalogProductId,
+          p_brand: product.brand || null,
+          p_pack_size: product.packSize || product.weight || null,
+          p_unit: product.unit || null,
+          p_variant: product.variant || null,
+          p_packaging_type: product.packagingType || null
+        });
+        data = validated.data;
+        error = validated.error;
+      } else {
+        const resolved = await supabase.rpc('resolve_vendor_import_master', {
+          p_name: product.name!.trim(),
+          p_brand: product.brand || null,
+          p_pack_size: product.packSize || product.weight || null,
+          p_unit: product.unit || null,
+          p_variant: product.variant || null,
+          p_barcode: product.barcode || null,
+          p_packaging_type: product.packagingType || null
+        });
+        data = resolved.data;
+        error = resolved.error;
+      }
 
       if (error) {
         throw new Error(`Catalogue matching failed for "${product.name}": ${error.message}`);
