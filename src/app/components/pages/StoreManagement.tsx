@@ -1027,14 +1027,32 @@ export default function StoreManagement() {
   // MAP LOCATION
   // ---------------------------------------------------------------------------
 
-  const handleLocationConfirm = (
+  const handleLocationConfirm = async (
     location: ConfirmLocationPayload
   ) => {
-    // Keep the address preview readable: the first line already contains
-    // the locality when reverse geocoding supplies it, so avoid repeating it.
+    if (!vendorId) {
+      showToast('Vendor profile is not ready. Please try again.', 'error');
+      return;
+    }
+
+    const parsedLat = Number(location.latitude);
+    const parsedLng = Number(location.longitude);
+    if (
+      !Number.isFinite(parsedLat) ||
+      !Number.isFinite(parsedLng) ||
+      parsedLat < -90 ||
+      parsedLat > 90 ||
+      parsedLng < -180 ||
+      parsedLng > 180
+    ) {
+      showToast('The selected map location has invalid coordinates.', 'error');
+      return;
+    }
+
+    // Normalize the address and avoid duplicate locality names.
     const normalized = (value: string) =>
       value.trim().replace(/\\s+/g, " ").replace(/,+/g, ",").replace(/^,|,$/g, "").trim();
-    const cityValue = normalized(location.city || "");
+    const cityValue = normalized(location.city || city || "");
     const line1Value = normalized(location.addressLine1 || location.formattedAddress || "");
     const line1Parts = line1Value.split(",").map(normalized).filter(Boolean);
     const deduplicatedLine1 = line1Parts.filter((part, index, parts) =>
@@ -1042,17 +1060,35 @@ export default function StoreManagement() {
     );
     const nextLine1 = deduplicatedLine1.join(", ");
     const nextLine2 = normalized(addressLine2 || "");
-    setAddressLine1(nextLine1);
+    const nextState = normalized(location.state || state || "");
+    const nextPinCode = normalized(location.pinCode || pinCode || "");
 
-    // City can be present as a trailing component of a geocoder address line.
-    // Keep it in the dedicated city field and omit duplicates in the preview.
-    if (cityValue) setCity(cityValue);
-    if (location.state) setState(location.state);
-    if (location.pinCode) setPinCode(location.pinCode);
-    setLatitude(String(location.latitude));
-    setLongitude(String(location.longitude));
+    // Save the confirmed coordinates and address immediately to vendor_profiles.
+    const saveResult = await updateVendorProfile(vendorId, {
+      address_line1: nextLine1,
+      address_line2: nextLine2,
+      city: cityValue,
+      state: nextState,
+      pin_code: nextPinCode,
+      latitude: parsedLat,
+      longitude: parsedLng
+    });
+
+    if (!saveResult.success) {
+      showToast(saveResult.error || 'Failed to save the selected store location.', 'error');
+      return;
+    }
+
+    setAddressLine1(nextLine1);
+    setAddressLine2(nextLine2);
+    setCity(cityValue);
+    setState(nextState);
+    setPinCode(nextPinCode);
+    setLatitude(String(parsedLat));
+    setLongitude(String(parsedLng));
+    if (saveResult.data) populateProfileData(saveResult.data);
     setLocationPickerOpen(false);
-    showToast('Store location selected from map.', 'success');
+    showToast('Store location saved to database.', 'success');
   };
 
   // ---------------------------------------------------------------------------
@@ -1253,12 +1289,6 @@ export default function StoreManagement() {
             manualOverride
               ? new Date().toISOString()
               : null,
-          delivery_radius_km:
-            null,
-          minimum_order:
-            null,
-          preparation_time_minutes:
-            null
         }
       );
 
