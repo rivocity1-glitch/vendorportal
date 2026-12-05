@@ -840,8 +840,10 @@ export default function Subscriptions() {
                   />
                 </div>
               ) : (
-                <div className="w-64 h-64 bg-gray-100 border border-dashed border-gray-200 rounded-xl flex items-center justify-center text-xs text-slate-400 animate-pulse">
-                  Loading asset...
+                <div className="w-64 h-64 bg-gray-100 border border-dashed border-gray-200 rounded-xl flex flex-col items-center justify-center gap-2 px-6 text-center text-xs text-slate-500">
+                  <AlertCircle size={20} className="text-amber-500" />
+                  <span className="font-semibold">Payment QR not configured</span>
+                  <span className="text-[10px] leading-relaxed">Ask the Rivo administrator to add the QR code in Admin Settings. Use the bank or UPI details shown on this screen if available.</span>
                 </div>
               )}
               
