@@ -103,36 +103,6 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
   const [autoMasterStatus, setAutoMasterStatus] = useState<"idle" | "searching" | "exact" | "review" | "unmatched">("idle");
 
 
-  // The product-name field is also the single master-catalogue search field.
-  // Selecting a result fills the same product identity fields; no second search box is shown.
-  useEffect(() => {
-    let cancelled = false;
-    const searchMaster = async () => {
-      const query = form.name.trim();
-      if (query.length < 2 || (selectedMaster && selectedMaster.name?.toLowerCase() === query.toLowerCase())) {
-        setMasterResults([]);
-        setMasterSearching(false);
-        return;
-      }
-      setMasterSearching(true);
-      try {
-        const { data, error } = await supabase
-          .from("universal_products")
-          .select("id,name,brand,manufacturer,barcode,weight,unit,pack_size,product_variant,image_url")
-          .or(`name.ilike.%${query}%,brand.ilike.%${query}%,barcode.eq.${query}`)
-          .limit(12);
-        if (error) throw error;
-        if (!cancelled) setMasterResults(data || []);
-      } catch (err) {
-        console.error("Master catalogue search failed:", err);
-        if (!cancelled) setMasterResults([]);
-      } finally {
-        if (!cancelled) setMasterSearching(false);
-      }
-    };
-    const timer = window.setTimeout(() => { void searchMaster(); }, 250);
-    return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [form.name, selectedMaster?.id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -182,6 +152,38 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
     loose_step_quantity: "100",
     loose_unit: "Pcs"
   });
+
+  // The product-name field is also the single master-catalogue search field.
+  // Selecting a result fills the same product identity fields; no second search box is shown.
+  useEffect(() => {
+    let cancelled = false;
+    const searchMaster = async () => {
+      const query = form.name.trim();
+      if (query.length < 2 || (selectedMaster && selectedMaster.name?.toLowerCase() === query.toLowerCase())) {
+        setMasterResults([]);
+        setMasterSearching(false);
+        return;
+      }
+      setMasterSearching(true);
+      try {
+        const { data, error } = await supabase
+          .from("universal_products")
+          .select("id,name,brand,manufacturer,barcode,weight,unit,pack_size,product_variant,image_url")
+          .or(`name.ilike.%${query}%,brand.ilike.%${query}%,barcode.eq.${query}`)
+          .limit(12);
+        if (error) throw error;
+        if (!cancelled) setMasterResults(data || []);
+      } catch (err) {
+        console.error("Master catalogue search failed:", err);
+        if (!cancelled) setMasterResults([]);
+      } finally {
+        if (!cancelled) setMasterSearching(false);
+      }
+    };
+    const timer = window.setTimeout(() => { void searchMaster(); }, 250);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [form.name, selectedMaster?.id]);
+
 
   useEffect(() => {
     let cancelled = false;
