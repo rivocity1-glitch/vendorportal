@@ -167,23 +167,18 @@ export default function Subscriptions() {
         
         if (remaining <= 0) {
           if (subData.trial_decision === 'free' || subData.trial_decision === 'pending') {
-            const masterFree = activePlans.find(p => String(p.plan_name).toLowerCase() === 'free');
+            // Subscription entitlements are updated only by the database RPC.
+            // A vendor must never be able to write their own commission or plan.
+            const { error: finalizeError } = await supabase.rpc('finalize_expired_vendor_trial');
+            if (finalizeError) throw finalizeError;
 
-            await supabase
+            const { data: updatedSub, error: updatedSubError } = await supabase
               .from('subscriptions')
-              .update({
-                plan_name: 'free',
-                subscription_type: 'free',
-                is_trial: false,
-                commission_percent: masterFree?.commission_percent ?? 5,
-                monthly_settlement_request_limit: masterFree?.monthly_settlement_request_limit ?? 3,
-                max_profile_banners: masterFree?.max_profile_banners ?? 2,
-                end_date: null,
-                updated_at: new Date().toISOString()
-              })
-              .eq('id', subData.id);
-
-            const { data: updatedSub } = await supabase.from('subscriptions').select('id, vendor_id, plan_name, commission_percent, start_date, end_date, status, created_at, updated_at, plan_code, is_trial, subscription_type, trial_decision, monthly_settlement_request_limit, max_profile_banners').eq('vendor_id', targetVendorId).eq('status', 'active').maybeSingle();
+              .select('id, vendor_id, plan_name, commission_percent, start_date, end_date, status, created_at, updated_at, plan_code, is_trial, subscription_type, trial_decision, monthly_settlement_request_limit, max_profile_banners')
+              .eq('vendor_id', targetVendorId)
+              .eq('status', 'active')
+              .maybeSingle();
+            if (updatedSubError) throw updatedSubError;
             setSubscription(updatedSub as Subscription | null);
           }
         }

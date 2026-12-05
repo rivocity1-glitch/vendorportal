@@ -230,81 +230,24 @@ export function Settlements() {
 
   // --- ACTIONS ---
   const handleRequestSettlement = async () => {
-    if (!currentVendorId) return;
+    if (!currentVendorId || actionLoading) return;
 
     setActionLoading(true);
     try {
-      const now = new Date();
-      const cutoff = getTodaySettlementCutoff(now);
+      // The database calculates eligible orders and creates the batch inside
+      // one serialized transaction. This prevents concurrent duplicate batches.
+      const { data, error } = await supabase.rpc('request_daily_vendor_settlement');
+      if (error) throw error;
 
-      // Daily batch closes at 9:00 PM IST. Orders delivered after that cutoff
-      // remain unsettled and roll into the next daily batch.
-      if (now.getTime() < cutoff.getTime()) {
-        showToast('The daily settlement cutoff is 9:00 PM IST. Please try again after the cutoff.', 'error');
+      if (!data?.created) {
+        showToast(data?.message || 'No unpaid delivered orders are eligible for this daily settlement yet.', 'error');
         return;
       }
 
-      const { data: activeSettlements, error: settlementError } = await supabase
-        .from('vendor_settlements')
-        .select('order_ids')
-        .eq('vendor_id', currentVendorId)
-        .in('status', ['REQUESTED', 'AVAILABLE', 'PAID']);
-
-      if (settlementError) throw settlementError;
-
-      const restrictedOrderIds = new Set<string>();
-      (activeSettlements || []).forEach((settlement) => {
-        if (Array.isArray(settlement.order_ids)) {
-          settlement.order_ids.forEach((id: string) => restrictedOrderIds.add(id));
-        }
-      });
-
-      // Include all delivered, unpaid orders up to the most recent 9 PM IST cutoff.
-      // This also carries forward any older unpaid orders if a prior payout was missed.
-      const { data: eligibleOrders, error: ordersError } = await supabase
-        .from('orders')
-        .select('id, vendor_earning, delivered_at, created_at')
-        .eq('vendor_id', currentVendorId)
-        .eq('order_status', 'delivered')
-        .eq('settled_vendor', false)
-        .or(`delivered_at.lte.${cutoff.toISOString()},and(delivered_at.is.null,created_at.lte.${cutoff.toISOString()})`);
-
-      if (ordersError) throw ordersError;
-
-      const finalEligibleOrders = (eligibleOrders || []).filter((order) => {
-        const deliveredAt = order.delivered_at || order.created_at;
-        return !!deliveredAt && new Date(deliveredAt).getTime() <= cutoff.getTime()
-          && !restrictedOrderIds.has(order.id);
-      });
-
-      if (finalEligibleOrders.length === 0) {
-        showToast('No unpaid delivered orders are eligible for this daily settlement yet.', 'error');
-        return;
-      }
-
-      const totalAmount = finalEligibleOrders.reduce(
-        (sum, order) => sum + (Number(order.vendor_earning) || 0),
-        0
+      showToast(
+        `Daily settlement submitted: ₹${Number(data.amount || 0).toLocaleString('en-IN')} for ${Number(data.order_count || 0)} orders.`,
+        'success'
       );
-      const orderIds = finalEligibleOrders.map((order) => order.id);
-      const orderCount = finalEligibleOrders.length;
-
-      // Daily settlement has no ₹500 minimum or monthly manual-request cap.
-      const { error: insertError } = await supabase
-        .from('vendor_settlements')
-        .insert([{
-          vendor_id: currentVendorId,
-          amount: totalAmount,
-          status: 'REQUESTED',
-          order_count: orderCount,
-          order_ids: orderIds,
-          created_at: now.toISOString(),
-          remarks: `Daily settlement batch through 9:00 PM IST cutoff ${cutoff.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}`,
-        }]);
-
-      if (insertError) throw insertError;
-
-      showToast('Daily settlement batch submitted for payout processing.', 'success');
       await fetchData();
     } catch (err) {
       console.error('Daily settlement request failed:', err);
