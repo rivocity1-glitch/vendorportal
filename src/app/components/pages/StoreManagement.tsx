@@ -1253,12 +1253,6 @@ export default function StoreManagement() {
             manualOverride
               ? new Date().toISOString()
               : null,
-          delivery_radius_km:
-            null,
-          minimum_order:
-            null,
-          preparation_time_minutes:
-            null
         }
       );
 
