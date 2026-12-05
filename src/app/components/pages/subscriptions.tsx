@@ -639,6 +639,43 @@ export default function Subscriptions() {
         </div>
       </div>
 
+      {/* RIVO PAYMENT INSTRUCTIONS - VISIBLE ON THE SUBSCRIPTIONS PAGE */}
+      <section className="bg-white border border-emerald-100 rounded-xl p-5 shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">Rivo Subscription Payment Details</h3>
+            <p className="text-xs text-slate-500 mt-1">Use these official details when paying for a subscription upgrade.</p>
+          </div>
+          <span className="text-[10px] font-semibold uppercase tracking-wide rounded-full px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-100">
+            {config?.subscription_upi_id || config?.account_number ? "Payment details available" : "Awaiting admin configuration"}
+          </span>
+        </div>
+        <div className="mt-4 grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_220px] gap-5 items-start">
+          <div className="space-y-2 text-xs">
+            {config?.account_holder_name && <div className="flex flex-wrap justify-between gap-2 border-b border-slate-100 pb-2"><span className="text-slate-500">Account Holder</span><span className="font-semibold text-slate-800">{config.account_holder_name}</span></div>}
+            {config?.bank_name && <div className="flex flex-wrap justify-between gap-2 border-b border-slate-100 pb-2"><span className="text-slate-500">Bank</span><span className="font-semibold text-slate-800">{config.bank_name}</span></div>}
+            {config?.account_number && <div className="flex flex-wrap justify-between gap-2 border-b border-slate-100 pb-2"><span className="text-slate-500">Account Number</span><span className="font-mono font-semibold text-slate-800 select-all">{config.account_number}</span></div>}
+            {config?.ifsc_code && <div className="flex flex-wrap justify-between gap-2 border-b border-slate-100 pb-2"><span className="text-slate-500">IFSC</span><span className="font-mono font-semibold text-slate-800 select-all">{config.ifsc_code}</span></div>}
+            {config?.subscription_upi_id && <div className="flex flex-wrap justify-between gap-2 pt-1"><span className="text-slate-500">UPI ID</span><span className="font-mono font-semibold text-slate-800 select-all">{config.subscription_upi_id}</span></div>}
+            {!config?.subscription_upi_id && !config?.account_holder_name && !config?.bank_name && !config?.account_number && !config?.ifsc_code && (
+              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-lg p-3">Rivo payment details have not been configured yet. Please contact the Rivo administrator.</p>
+            )}
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 flex flex-col items-center min-h-[180px] justify-center">
+            {config?.subscription_qr_url ? (
+              <img src={config.subscription_qr_url} alt="Rivo subscription payment QR" className="w-full max-w-[180px] max-h-[180px] object-contain bg-white rounded" onError={(event) => { event.currentTarget.style.display = "none"; }} />
+            ) : (
+              <div className="text-center text-xs text-slate-500 py-5">
+                <AlertCircle size={20} className="mx-auto mb-2 text-amber-500" />
+                <p className="font-semibold">Payment QR not uploaded</p>
+                <p className="text-[10px] mt-1">The UPI or bank details remain available above.</p>
+              </div>
+            )}
+            {config?.subscription_qr_url && <p className="text-[10px] text-slate-500 mt-2">Scan to pay Rivo</p>}
+          </div>
+        </div>
+      </section>
+
       {/* CARDS SUBSCRIPTION TIER GRID */}
       <div className="space-y-4">
         <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Available Subscription Plans</h3>
