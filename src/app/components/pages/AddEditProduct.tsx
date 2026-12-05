@@ -156,6 +156,33 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
   }, [product?.id, product?.universal_product_id]);
 
 
+
+
+  const [form, setForm] = useState({
+    name: "",
+    brand: "",
+    category_id: "",
+    price: "",
+    cost_price: "",
+    ptr: "",
+    mrp: "",
+    gst_slab: "5",
+    batch_number: "",
+    expiry_date: "",
+    weightValue: "",
+    weightUnit: "Pcs",
+    description: "",
+    stock: "",
+    sku: "",
+    barcode: "",
+    is_exclusive: false,
+    allow_loose_quantity: false,
+    loose_min_quantity: "100",
+    loose_max_quantity: "5000",
+    loose_step_quantity: "100",
+    loose_unit: "Pcs"
+  });
+
   useEffect(() => {
     let cancelled = false;
     const name = form.name.trim();
@@ -186,31 +213,6 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
     return () => { cancelled = true; window.clearTimeout(timer); };
   }, [form.name, form.brand, form.weightValue, form.weightUnit, form.barcode, packagingType]);
 
-  const [form, setForm] = useState({
-    name: "",
-    brand: "",
-    category_id: "",
-    price: "",
-    cost_price: "",
-    ptr: "",
-    mrp: "",
-    gst_slab: "5",
-    batch_number: "",
-    expiry_date: "",
-    weightValue: "",
-    weightUnit: "Pcs",
-    description: "",
-    stock: "",
-    sku: "",
-    barcode: "",
-    is_exclusive: false,
-    allow_loose_quantity: false,
-    loose_min_quantity: "100",
-    loose_max_quantity: "5000",
-    loose_step_quantity: "100",
-    loose_unit: "Pcs"
-  });
-
   // Hydrate the form whenever the selected product changes, including Previous/Next navigation.
   useEffect(() => {
     let cancelled = false;
@@ -221,6 +223,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
         setImageFiles([]);
         setImageFile(null);
         setExistingImageUrls([]);
+        setPackagingType("");
         return;
       }
 
@@ -268,6 +271,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
         loose_step_quantity: product.loose_step_quantity == null ? "100" : String(product.loose_step_quantity), loose_unit: String(product.loose_unit || "Pcs")
       });
       setExistingImageUrls(imageUrls);
+      setPackagingType(String(product.packaging_type || product.product_variant || ""));
       setImageUrl(imageUrls[0] || "");
       setImageFiles([]);
       setImageFile(null);
