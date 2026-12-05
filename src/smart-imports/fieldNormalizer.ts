@@ -18,7 +18,7 @@ function normalizeHeaderKey(header: string): string {
   if (['mrpinr', 'printedmrp'].includes(clean)) return 'mrp';
   if (['brandid', 'canonicalbrandid'].includes(clean)) return 'brandId';
   if (['brand', 'brandname', 'productbrand'].includes(clean)) return 'brand';
-  if (['productid', 'catalogproductid', 'masterproductid', 'universalproductid'].includes(clean)) return 'catalogProductId';
+  if (['productid', 'catalogproductid', 'masterproductid', 'universalproductid', 'rivoproductid', 'rivocatalogueid', 'rivocatalogid', 'catalogueid', 'catalogid', 'mastercatalogueid', 'mastercatalogid'].includes(clean)) return 'catalogProductId';
   if (['categoryid', 'productcategoryid'].includes(clean)) return 'categoryId';
   if (['productimageurl', 'imageurl', 'image', 'imagepath', 'imagelocalpath'].includes(clean)) return 'imageUrl';
   if (['productdescription', 'details'].includes(clean)) return 'description';
@@ -41,7 +41,7 @@ function normalizeHeaderKey(header: string): string {
   if (['gst', 'gstpercent', 'gstrate', 'tax', 'taxpercent', 'vat', 'vatpercent', 'igstpercent'].includes(clean) || clean.startsWith('gst')) return 'gst';
 
   // Stock and packaging
-  if (['quantity', 'qty', 'qtypcs', 'stock', 'units', 'count', 'stockquantity', 'stockqty', 'quantityavailable', 'availablequantity', 'closingstock', 'openingstock', 'onhand', 'onhandquantity'].includes(clean)) return 'quantity';
+  if (['quantity', 'qty', 'qtypcs', 'stock', 'units', 'count', 'stockquantity', 'stockqty', 'quantityavailable', 'availablequantity', 'closingstock', 'openingstock', 'onhand', 'onhandquantity', 'vendorquantity', 'vendorqty', 'vendorstock', 'vendorstockquantity', 'closingqty', 'availableqty', 'physicalstock'].includes(clean)) return 'quantity';
   if (['unit', 'uom', 'pack', 'packing', 'packsize', 'unitofmeasure', 'measurementunit'].includes(clean)) return 'unit';
   if (['lowstockthreshold', 'lowstock', 'reorderlevel', 'reorderpoint', 'minimumstock'].includes(clean)) return 'lowStockThreshold';
 
