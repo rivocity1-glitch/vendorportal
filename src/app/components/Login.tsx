@@ -44,36 +44,43 @@ export function Login({ onLogin, onNavigateToRegister }: LoginProps) {
       localStorage.removeItem("rivo_vendor_session");
       await supabase.auth.signOut();
 
-      let emailTarget = cleanInput;
+      let authUser: { id: string; email?: string } | null = null;
 
-      // If user provided a Shop Code instead of an Email, fetch matching email
-      if (!emailTarget.includes("@")) {
-        const { data: profile, error: profileError } = await supabase
-          .from("vendors")
-          .select("email")
-          .eq("shop_code", emailTarget.toUpperCase())
-          .maybeSingle();
-
-        if (profileError || !profile) {
-          throw new Error("Shop code not found. Please verify and try again.");
+      if (cleanInput.includes("@")) {
+        // Email login uses Supabase Auth directly.
+        const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+          email: cleanInput.toLowerCase(),
+          password,
+        });
+        if (authError) throw authError;
+        authUser = authData.user;
+      } else {
+        // Shop-code lookup is performed server-side because vendors RLS correctly
+        // prevents unauthenticated clients from querying the vendors table.
+        const { data: loginData, error: loginError } = await supabase.functions.invoke(
+          "vendor-shop-code-login",
+          { body: { shop_code: cleanInput, password } }
+        );
+        if (loginError) throw new Error(loginError.message || "Shop-code sign in failed.");
+        if (!loginData?.session?.access_token || !loginData?.session?.refresh_token) {
+          throw new Error(loginData?.error || "Invalid shop code or password.");
         }
-        emailTarget = profile.email;
+
+        const { data: sessionData, error: sessionError } = await supabase.auth.setSession({
+          access_token: loginData.session.access_token,
+          refresh_token: loginData.session.refresh_token,
+        });
+        if (sessionError) throw sessionError;
+        authUser = sessionData.user;
       }
 
-      // Authenticate with Supabase Auth
-      const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-        email: emailTarget.toLowerCase(),
-        password: password,
-      });
-
-      if (authError) throw authError;
-      if (!authData.user) throw new Error("Authentication failed. Please try again.");
+      if (!authUser) throw new Error("Authentication failed. Please try again.");
 
       // Check Vendor account status
       const { data: vendorMeta, error: vendorError } = await supabase
         .from("vendors")
         .select("status")
-        .eq("auth_user_id", authData.user.id)
+        .eq("auth_user_id", authUser.id)
         .maybeSingle();
 
       if (vendorError || !vendorMeta) {
@@ -112,7 +119,7 @@ export function Login({ onLogin, onNavigateToRegister }: LoginProps) {
         "rivo_vendor_session",
         JSON.stringify({
           uid: authData.user.id,
-          email: authData.user.email,
+          email: authUser.email,
           persistent: rememberMe,
         })
       );
