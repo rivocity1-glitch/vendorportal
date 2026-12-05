@@ -118,7 +118,7 @@ export function Login({ onLogin, onNavigateToRegister }: LoginProps) {
       localStorage.setItem(
         "rivo_vendor_session",
         JSON.stringify({
-          uid: authData.user.id,
+          uid: authUser.id,
           email: authUser.email,
           persistent: rememberMe,
         })
