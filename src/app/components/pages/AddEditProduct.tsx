@@ -95,7 +95,6 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
   const [isImageError, setIsImageError] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [categories, setCategories] = useState<StoreCategory[]>([]);
-  const [masterSearch, setMasterSearch] = useState("");
   const [masterResults, setMasterResults] = useState<any[]>([]);
   const [selectedMaster, setSelectedMaster] = useState<any | null>(null);
   const [masterSearching, setMasterSearching] = useState(false);
@@ -104,12 +103,15 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
   const [autoMasterStatus, setAutoMasterStatus] = useState<"idle" | "searching" | "exact" | "review" | "unmatched">("idle");
 
 
+  // The product-name field is also the single master-catalogue search field.
+  // Selecting a result fills the same product identity fields; no second search box is shown.
   useEffect(() => {
     let cancelled = false;
     const searchMaster = async () => {
-      const query = masterSearch.trim();
-      if (query.length < 2) {
+      const query = form.name.trim();
+      if (query.length < 2 || (selectedMaster && selectedMaster.name?.toLowerCase() === query.toLowerCase())) {
         setMasterResults([]);
+        setMasterSearching(false);
         return;
       }
       setMasterSearching(true);
@@ -130,7 +132,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
     };
     const timer = window.setTimeout(() => { void searchMaster(); }, 250);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [masterSearch]);
+  }, [form.name, selectedMaster?.id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -138,7 +140,6 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
       const masterId = product?.universal_product_id;
       if (!masterId) {
         setSelectedMaster(null);
-        setMasterSearch("");
         return;
       }
       const { data, error } = await supabase
@@ -148,7 +149,6 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
         .maybeSingle();
       if (!cancelled && !error && data) {
         setSelectedMaster(data);
-        setMasterSearch(data.name || "");
       }
     };
     void loadLinkedMaster();
@@ -601,7 +601,35 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
           <div className="bg-card border border-border rounded-xl p-4 space-y-4 shadow-sm">
             <div>
               <label className="block text-xs font-semibold text-muted-foreground mb-1 uppercase tracking-wider">Product Name *</label>
-              <input type="text" required placeholder="e.g., Amul Full Cream Milk 1L" value={form.name} onChange={e => handleField("name", e.target.value)} className="w-full h-10 px-3 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-[#10B981] focus:ring-2 focus:ring-[#10B981]/10" />
+              <input type="text" required autoComplete="off" placeholder="Search or enter product name…" value={form.name} onChange={e => { const value = e.target.value; handleField("name", value); if (selectedMaster && value.trim().toLowerCase() !== String(selectedMaster.name || "").toLowerCase()) setSelectedMaster(null); }} className="w-full h-10 px-3 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-[#10B981] focus:ring-2 focus:ring-[#10B981]/10" />
+              {masterSearching && <p className="mt-1 text-[10px] text-muted-foreground">Searching Rivo catalogue…</p>}
+              {masterResults.length > 0 && (
+                <div className="mt-1 max-h-52 overflow-y-auto rounded-lg border border-border bg-card shadow-lg divide-y divide-border">
+                  {masterResults.map(item => (
+                    <button key={item.id} type="button" onClick={() => {
+                      setSelectedMaster(item);
+                      setForm(current => ({
+                        ...current,
+                        name: item.name || current.name,
+                        brand: item.brand || current.brand,
+                        barcode: item.barcode || current.barcode
+                      }));
+                      const pack = String(item.pack_size || item.weight || "").trim();
+                      const packMatch = pack.match(/^([0-9]+(?:\\.[0-9]+)?)\\s*(kg|g|gm|ml|ltr|l|pcs|bottle|pack|unit|set|dozen)?$/i);
+                      if (packMatch) {
+                        const aliases: Record<string, string> = { g: "Gm", gm: "Gm", kg: "Kg", ml: "Ml", l: "Ltr", ltr: "Ltr", pcs: "Pcs", bottle: "Bottle", pack: "Pack", unit: "Unit", set: "Set", dozen: "Dozen" };
+                        setForm(current => ({ ...current, weightValue: packMatch[1], weightUnit: aliases[(packMatch[2] || "").toLowerCase()] || current.weightUnit }));
+                      }
+                      setPackagingType(item.packaging_type || item.product_variant || "");
+                      setMasterResults([]);
+                    }} className="w-full text-left p-2.5 hover:bg-muted/60">
+                      <span className="block text-xs font-medium text-foreground">{item.name}</span>
+                      <span className="block text-[10px] text-muted-foreground">{[item.brand, item.weight || item.pack_size, item.unit, item.packaging_type || item.product_variant].filter(Boolean).join(" • ")}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {selectedMaster && <p className="mt-1 text-[10px] text-emerald-700">Linked to shared catalogue: {selectedMaster.name}</p>}
             </div>
             <div>
               <label className="block text-xs font-semibold text-muted-foreground mb-1 uppercase tracking-wider">Brand (optional)</label>
@@ -621,38 +649,6 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
                 ) : <p className="text-amber-800">{autoMasterMatch?.reason || "No exact master product match. Select a master product manually or continue without a match."}</p>}
               </div>
             )}
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 dark:bg-emerald-950/10 dark:border-emerald-900 p-3 space-y-2">
-              <div>
-                <p className="text-xs font-bold text-foreground">Link to Rivo master catalogue</p>
-                <p className="text-[10px] text-muted-foreground">Search and select the exact shared product. Your price, stock and vendor photo remain store-specific.</p>
-              </div>
-              {selectedMaster ? (
-                <div className="flex items-start justify-between gap-3 rounded-lg bg-card border border-emerald-200 dark:border-emerald-900 p-3">
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-foreground">{selectedMaster.name}</p>
-                    <p className="text-[10px] text-muted-foreground">{[selectedMaster.brand, selectedMaster.weight || selectedMaster.pack_size, selectedMaster.unit, selectedMaster.product_variant].filter(Boolean).join(" | ")}</p>
-                    <p className="text-[10px] text-emerald-700 dark:text-emerald-400 mt-1">Shared catalogue product selected</p>
-                  </div>
-                  <button type="button" onClick={() => { setSelectedMaster(null); setMasterSearch(""); }} className="text-xs text-muted-foreground hover:text-foreground">Change</button>
-                </div>
-              ) : (
-                <>
-                  <input type="search" value={masterSearch} onChange={e => setMasterSearch(e.target.value)} placeholder="Search master products by name, brand or barcode…" className="w-full h-9 px-3 text-xs border border-border rounded-lg bg-background focus:outline-none focus:border-[#10B981]" />
-                  {masterSearching && <p className="text-[10px] text-muted-foreground">Searching catalogue…</p>}
-                  {masterResults.length > 0 && (
-                    <div className="max-h-52 overflow-y-auto rounded-lg border border-border bg-card divide-y divide-border">
-                      {masterResults.map(item => (
-                        <button key={item.id} type="button" onClick={() => { setSelectedMaster(item); setMasterSearch(item.name || ""); setMasterResults([]); }} className="w-full text-left p-2.5 hover:bg-muted/60">
-                          <span className="block text-xs font-medium text-foreground">{item.name}</span>
-                          <span className="block text-[10px] text-muted-foreground">{[item.brand, item.weight || item.pack_size, item.unit, item.product_variant].filter(Boolean).join(" • ")}</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  {masterSearch.trim().length >= 2 && !masterSearching && masterResults.length === 0 && <p className="text-[10px] text-muted-foreground">No matching master product found. Leave unselected to let Rivo attempt automatic matching when saving.</p>}
-                </>
-              )}
-            </div>
             <div>
               <label className="block text-xs font-semibold text-muted-foreground mb-1 uppercase tracking-wider">Category *</label>
               <select required value={form.category_id} onChange={e => handleField("category_id", e.target.value)} className="w-full h-10 px-3 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-[#10B981]">
