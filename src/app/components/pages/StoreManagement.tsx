@@ -1049,7 +1049,7 @@ export default function StoreManagement() {
       return;
     }
 
-    // Keep the address preview readable and avoid duplicate locality names.
+    // Normalize the address and avoid duplicate locality names.
     const normalized = (value: string) =>
       value.trim().replace(/\\s+/g, " ").replace(/,+/g, ",").replace(/^,|,$/g, "").trim();
     const cityValue = normalized(location.city || city || "");
@@ -1063,8 +1063,7 @@ export default function StoreManagement() {
     const nextState = normalized(location.state || state || "");
     const nextPinCode = normalized(location.pinCode || pinCode || "");
 
-    // Persist the confirmed map selection immediately. The map is the source
-    // of truth for coordinates used later by customer-to-store distance checks.
+    // Save the confirmed coordinates and address immediately to vendor_profiles.
     const saveResult = await updateVendorProfile(vendorId, {
       address_line1: nextLine1,
       address_line2: nextLine2,
@@ -2435,3 +2434,144 @@ export default function StoreManagement() {
                   />
 
                 </div>
+
+              </div>
+            )}
+
+          </div>
+        </section>
+
+        {/* ================================================================ */}
+        {/* SECTION 5: BANK DETAILS */}
+        {/* ================================================================ */}
+
+        <section className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-900 rounded-2xl p-6 shadow-xs space-y-6">
+          <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-900 pb-3">
+            <Building2 className="text-emerald-500" size={18} />
+            <div>
+              <h2 id="store-bank" className="scroll-mt-24 text-base font-bold text-slate-900 dark:text-white">Bank & Payment Details</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">These details are used by Rivo for vendor settlements.</p>
+            </div>
+          </div>
+
+          <div className="space-y-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">Account Holder Name</label>
+                <input type="text" value={accountHolderName} onChange={e => setAccountHolderName(e.target.value)}
+                  className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:border-emerald-500 text-slate-900 dark:text-white" />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">Bank Name</label>
+                <input type="text" value={bankName} onChange={e => setBankName(e.target.value)}
+                  className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:border-emerald-500 text-slate-900 dark:text-white" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">Account Number</label>
+                <input type="text" value={accountNumber} onChange={e => setAccountNumber(e.target.value)}
+                  className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:border-emerald-500 text-slate-900 dark:text-white font-mono" />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">IFSC Code</label>
+                <input type="text" value={ifscCode} onChange={e => setIfscCode(e.target.value.toUpperCase())}
+                  className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:border-emerald-500 text-slate-900 dark:text-white font-mono uppercase" />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">UPI ID</label>
+                <input type="text" value={upiId} onChange={e => setUpiId(e.target.value)}
+                  className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:border-emerald-500 text-slate-900 dark:text-white font-mono" />
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-amber-300/60 bg-amber-50/70 dark:border-amber-900/50 dark:bg-amber-950/20 p-4">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-sm font-bold text-slate-900 dark:text-white">Vendor Payment QR <span className="text-red-500">*</span></p>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+                    Upload the QR code for the account where Rivo should send your vendor settlement. Admin will use the saved QR when processing your payout.
+                  </p>
+                </div>
+                <div className="shrink-0 px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 text-[10px] font-black uppercase tracking-wider">Required</div>
+              </div>
+
+              <div className="mt-4 flex flex-col sm:flex-row sm:items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => qrFileInputRef.current?.click()}
+                  disabled={uploadingQr}
+                  className="h-10 px-4 rounded-xl border border-dashed border-emerald-300 dark:border-emerald-900 bg-white dark:bg-slate-900 text-xs font-bold text-slate-800 dark:text-white hover:bg-emerald-50 dark:hover:bg-slate-800 transition flex items-center justify-center gap-2 disabled:opacity-50 shrink-0"
+                >
+                  {uploadingQr ? <Loader2 size={14} className="animate-spin text-emerald-500" /> : <Upload size={14} className="text-emerald-500" />}
+                  Upload Payment QR
+                </button>
+
+                <input ref={qrFileInputRef} type="file" accept="image/*" onChange={handleQrUpload} className="hidden" />
+
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  {qrCodeUrl ? 'QR uploaded and saved.' : 'No payment QR uploaded yet.'}
+                </span>
+              </div>
+
+              {qrCodeUrl && (
+                <div className="mt-4 flex items-center gap-3 rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-white dark:bg-slate-900 p-3">
+                  <div className="w-20 h-20 bg-white rounded-lg border border-slate-200 p-1 flex items-center justify-center shrink-0">
+                    <img src={qrCodeUrl} alt="Vendor payment QR" className="max-w-full max-h-full object-contain" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300">Payment QR saved</p>
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      Stored in your vendor profile for settlement processing.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+
+      {/* RIVOCITY PICKER & OPTIONAL STORE LAYOUT */}
+
+      <section id="store-lanes" className="space-y-4 scroll-mt-24">
+        <div className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-900 rounded-2xl p-6 shadow-xs">
+          <div>
+            <h2 id="store-picker" className="scroll-mt-24 text-base font-bold text-slate-900 dark:text-white">RivoCity Picker & Store Operations</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              Picker management, optional lanes/racks, product locations and helper requests. None of these are required to add products.
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setOperationsView("picker")}
+            className={`h-10 rounded-xl px-4 text-sm font-bold transition ${operationsView === "picker" ? "bg-emerald-600 text-white" : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"}`}
+          >
+            Picker
+          </button>
+          <button
+            type="button"
+            onClick={() => setOperationsView("layout")}
+            className={`h-10 rounded-xl px-4 text-sm font-bold transition ${operationsView === "layout" ? "bg-emerald-600 text-white" : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"}`}
+          >
+            Lanes &amp; Racks
+          </button>
+        </div>
+        {operationsView === "picker" ? <LanePicking /> : <StoreLayout />}
+      </section>
+
+      </div>
+
+      {/* LOCATION PICKER */}
+      <StoreLocationPicker
+        open={locationPickerOpen}
+        initialLatitude={latitude ? Number(latitude) : null}
+        initialLongitude={longitude ? Number(longitude) : null}
+        onClose={() => setLocationPickerOpen(false)}
+        onConfirm={handleLocationConfirm}
+      />
+    </div>
+  );
+}
