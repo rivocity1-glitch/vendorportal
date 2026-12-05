@@ -48,6 +48,10 @@ interface PaymentRequest {
 interface PlatformConfig {
   subscription_upi_id: string;
   subscription_qr_url: string;
+  account_holder_name: string;
+  bank_name: string;
+  account_number: string;
+  ifsc_code: string;
 }
 
 interface CardConfig {
@@ -126,15 +130,53 @@ export default function Subscriptions() {
     if (!targetVendorId) return;
     try {
       console.log("[Realtime Sync Engine] Executing complete data pull for vendor:", targetVendorId);
-      const { data: settings } = await supabase
-        .from('platform_settings')
-        .select('subscription_upi_id, subscription_qr_url')
-        .eq('setting_key', 'subscription_config')
-        .maybeSingle();
+      // Admin Settings stores the current Rivo payment instructions in
+      // platform_config.setting_value.paymentDetails. Keep the legacy
+      // subscription_config row as a fallback for older deployments.
+      const [platformSettingsResponse, legacySettingsResponse] = await Promise.all([
+        supabase
+          .from('platform_settings')
+          .select('setting_value, subscription_upi_id, subscription_qr_url')
+          .eq('setting_key', 'platform_config')
+          .maybeSingle(),
+        supabase
+          .from('platform_settings')
+          .select('subscription_upi_id, subscription_qr_url')
+          .eq('setting_key', 'subscription_config')
+          .maybeSingle()
+      ]);
+
+      if (platformSettingsResponse.error) throw platformSettingsResponse.error;
+      if (legacySettingsResponse.error) throw legacySettingsResponse.error;
+
+      const platformValue = (platformSettingsResponse.data?.setting_value || {}) as {
+        paymentDetails?: {
+          accountHolderName?: string;
+          bankName?: string;
+          accountNumber?: string;
+          ifscCode?: string;
+          upiId?: string;
+          qrUrl?: string;
+        };
+      };
+      const paymentDetails = platformValue.paymentDetails || {};
+      const legacySettings = legacySettingsResponse.data;
 
       const parsedConfig: PlatformConfig = {
-        subscription_upi_id: settings?.subscription_upi_id || '',
-        subscription_qr_url: settings?.subscription_qr_url || ''
+        subscription_upi_id:
+          platformSettingsResponse.data?.subscription_upi_id ||
+          paymentDetails.upiId ||
+          legacySettings?.subscription_upi_id ||
+          '',
+        subscription_qr_url:
+          platformSettingsResponse.data?.subscription_qr_url ||
+          paymentDetails.qrUrl ||
+          legacySettings?.subscription_qr_url ||
+          '',
+        account_holder_name: paymentDetails.accountHolderName || '',
+        bank_name: paymentDetails.bankName || '',
+        account_number: paymentDetails.accountNumber || '',
+        ifsc_code: paymentDetails.ifscCode || ''
       };
 
       // Query master layout parameters setup from subscription_plans instead of user mapping histories table
@@ -834,12 +876,41 @@ export default function Subscriptions() {
                     </ol>
                   </div>
 
-                  {config?.subscription_upi_id && (
-                    <div className="space-y-1">
-                      <label className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">UPI Destination Address</label>
-                      <div className="bg-gray-50 border border-gray-200 rounded-lg p-2 font-mono text-xs text-slate-600 select-all break-all text-center">
-                        {config.subscription_upi_id}
-                      </div>
+                  {(config?.subscription_upi_id || config?.account_holder_name || config?.bank_name || config?.account_number || config?.ifsc_code) && (
+                    <div className="space-y-2 rounded-lg border border-gray-200 p-3">
+                      <p className="text-[9px] font-bold text-slate-500 uppercase tracking-wider">Rivo Payment Details</p>
+                      {config.account_holder_name && (
+                        <div className="flex justify-between gap-3 text-[11px]">
+                          <span className="text-slate-400">Account Holder</span>
+                          <span className="text-right font-semibold text-slate-700">{config.account_holder_name}</span>
+                        </div>
+                      )}
+                      {config.bank_name && (
+                        <div className="flex justify-between gap-3 text-[11px]">
+                          <span className="text-slate-400">Bank</span>
+                          <span className="text-right font-semibold text-slate-700">{config.bank_name}</span>
+                        </div>
+                      )}
+                      {config.account_number && (
+                        <div className="flex justify-between gap-3 text-[11px]">
+                          <span className="text-slate-400">Account Number</span>
+                          <span className="text-right font-mono font-semibold text-slate-700 select-all">{config.account_number}</span>
+                        </div>
+                      )}
+                      {config.ifsc_code && (
+                        <div className="flex justify-between gap-3 text-[11px]">
+                          <span className="text-slate-400">IFSC</span>
+                          <span className="text-right font-mono font-semibold text-slate-700 select-all">{config.ifsc_code}</span>
+                        </div>
+                      )}
+                      {config.subscription_upi_id && (
+                        <div className="space-y-1 pt-1 border-t border-gray-100">
+                          <label className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">UPI ID</label>
+                          <div className="bg-gray-50 border border-gray-200 rounded-lg p-2 font-mono text-xs text-slate-600 select-all break-all text-center">
+                            {config.subscription_upi_id}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
 
