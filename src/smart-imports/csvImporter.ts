@@ -104,7 +104,7 @@ export async function parseCsvFile(file: File): Promise<ParsedProduct[]> {
         const preliminary = Papa.parse<string[]>(text, {
           header: false,
           skipEmptyLines: 'greedy',
-          delimiter: ''
+          // Let Papa Parse infer comma, semicolon, tab or pipe delimiters.
         });
         const rawRows = preliminary.data;
         let headerRowIndex = -1;
