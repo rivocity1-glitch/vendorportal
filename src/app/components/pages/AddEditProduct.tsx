@@ -114,7 +114,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
       }
       const { data, error } = await supabase
         .from("universal_products")
-        .select("id,name,brand,manufacturer,barcode,weight,unit,pack_size,product_variant,image_url")
+        .select("id,name,brand,manufacturer,barcode,weight,unit,pack_size,product_variant,packaging_type,image_url")
         .eq("id", masterId)
         .maybeSingle();
       if (!cancelled && !error && data) {
@@ -159,18 +159,25 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
     let cancelled = false;
     const searchMaster = async () => {
       const query = form.name.trim();
-      if (query.length < 2 || (selectedMaster && selectedMaster.name?.toLowerCase() === query.toLowerCase())) {
+      const tokens = query.toLowerCase().split(/\\s+/).filter(Boolean);
+      if (tokens.length === 0 || (selectedMaster && selectedMaster.name?.toLowerCase() === query.toLowerCase())) {
         setMasterResults([]);
         setMasterSearching(false);
         return;
       }
       setMasterSearching(true);
       try {
-        const { data, error } = await supabase
+        let request = supabase
           .from("universal_products")
-          .select("id,name,brand,manufacturer,barcode,weight,unit,pack_size,product_variant,image_url")
-          .or(`name.ilike.%${query}%,brand.ilike.%${query}%,barcode.eq.${query}`)
-          .limit(12);
+          .select("id,name,brand,manufacturer,barcode,weight,unit,pack_size,product_variant,packaging_type,image_url")
+          .eq("status", "active")
+          .limit(100);
+        for (const token of tokens) {
+          const safe = token.replace(/[,%()]/g, "");
+          if (!safe) continue;
+          request = request.or(`name.ilike.%${safe}%,brand.ilike.%${safe}%,manufacturer.ilike.%${safe}%,barcode.ilike.%${safe}%,weight.ilike.%${safe}%,pack_size.ilike.%${safe}%,unit.ilike.%${safe}%,product_variant.ilike.%${safe}%,packaging_type.ilike.%${safe}%`);
+        }
+        const { data, error } = await request.order("name").limit(12);
         if (error) throw error;
         if (!cancelled) setMasterResults(data || []);
       } catch (err) {
@@ -415,24 +422,26 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
       if (vendorErr || !vendor) throw new Error("Vendor profile missing.");
 
       const editingId = product?.id;
-      if (!editingId) {
-        const { data: existingProd, error: checkErr } = await supabase
-          .from("products").select("id").eq("vendor_id", vendor.id).ilike("name", form.name.trim()).maybeSingle();
-        if (checkErr) throw checkErr;
-        if (existingProd) {
-          alert("Product already exists. Please edit the existing product.");
-          setIsSubmitting(false);
-          return;
-        }
-      } else {
-        const { data: conflictingProd, error: checkErr } = await supabase
-          .from("products").select("id").eq("vendor_id", vendor.id).ilike("name", form.name.trim()).neq("id", editingId).maybeSingle();
-        if (checkErr) throw checkErr;
-        if (conflictingProd) {
-          alert("Product already exists. Please edit the existing product.");
-          setIsSubmitting(false);
-          return;
-        }
+      const finalWeightString = form.weightValue.trim() ? `${form.weightValue.trim()} ${form.weightUnit}` : null;
+      const identityVariant = selectedMaster?.product_variant || packagingType.trim() || null;
+      const { data: sameNameRows, error: checkErr } = await supabase
+        .from("products")
+        .select("id,brand,pack_size,weight,unit,product_variant,packaging_type")
+        .eq("vendor_id", vendor.id)
+        .ilike("name", form.name.trim());
+      if (checkErr) throw checkErr;
+      const normalizeIdentity = (value: unknown) => String(value || "").trim().toLowerCase().replace(/\\s+/g, "");
+      const duplicate = (sameNameRows || []).find((row: any) =>
+        row.id !== editingId &&
+        normalizeIdentity(row.brand) === normalizeIdentity(form.brand) &&
+        normalizeIdentity(row.pack_size || row.weight) === normalizeIdentity(finalWeightString) &&
+        normalizeIdentity(row.product_variant) === normalizeIdentity(identityVariant) &&
+        normalizeIdentity(row.packaging_type) === normalizeIdentity(selectedMaster?.packaging_type || packagingType)
+      );
+      if (duplicate) {
+        alert("This vendor already has the same product, pack size and variant. Open that listing to edit it.");
+        setIsSubmitting(false);
+        return;
       }
 
       // Keep the current vendor gallery intact when editing. A selected external
@@ -461,8 +470,8 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
       const productPayload = {
         name: form.name.trim(),
         pack_size: finalWeightString,
-        product_variant: packagingType.trim() || null,
-        packaging_type: packagingType.trim() || null,
+        product_variant: selectedMaster?.product_variant || packagingType.trim() || null,
+        packaging_type: selectedMaster?.packaging_type || packagingType.trim() || null,
         brand: form.brand.trim() || null,
         category_id: selectedCategory.id,
         price: parseFloat(form.price),
@@ -515,17 +524,15 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
         savedProductId = insertedProduct.id;
       }
 
-      const automaticMatchId = autoMasterStatus === "exact" ? autoMasterMatch?.match?.id : null;
-      const resolvedMasterId = selectedMaster?.id || automaticMatchId;
-      if (resolvedMasterId) {
-        const { error: linkError } = await supabase
-          .from("products")
-          .update({ universal_product_id: resolvedMasterId })
-          .eq("id", savedProductId)
-          .eq("vendor_id", vendor.id);
-        if (linkError) throw new Error(`Product saved, but shared catalogue linking failed: ${linkError.message}`);
-      } else {
-        await resolveUniversalProduct(savedProductId);
+      // Only an explicitly selected catalogue record may be linked.
+      // A fuzzy/automatic suggestion must never silently switch Original to Zero Sugar.
+      if (selectedMaster?.id) {
+        const { data: linkedVariantId, error: linkError } = await supabase.rpc("link_vendor_product_to_master", {
+          p_product_id: savedProductId,
+          p_universal_product_id: selectedMaster.id
+        });
+        if (linkError) throw new Error(`Product saved, but shared catalogue variant linking failed: ${linkError.message}`);
+        if (!linkedVariantId) throw new Error("Product saved, but no shared catalogue variant was linked.");
       }
 
       let uploadedVendorImageUrls: string[] = [];
@@ -610,6 +617,8 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
                   {masterResults.map(item => (
                     <button key={item.id} type="button" onClick={() => {
                       setSelectedMaster(item);
+                      setAutoMasterMatch(null);
+                      setAutoMasterStatus("idle");
                       setForm(current => ({
                         ...current,
                         name: item.name || current.name,
@@ -639,7 +648,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
             </div>
             <div>
               <label className="block text-xs font-semibold text-muted-foreground mb-1 uppercase tracking-wider">Packaging type *</label>
-              <input type="text" placeholder="e.g. Pouch, Bottle, Jar, Box" value={packagingType} onChange={e => setPackagingType(e.target.value)} className="w-full h-10 px-3 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-[#10B981]" />
+              <input type="text" placeholder="e.g. Bottle, Can, Pouch, Jar" value={packagingType} onChange={e => setPackagingType(e.target.value)} className="w-full h-10 px-3 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-[#10B981]" />
             </div>
             {autoMasterStatus !== "idle" && (
               <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-xs">
