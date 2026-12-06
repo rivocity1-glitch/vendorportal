@@ -1,6 +1,11 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+import { setWorkerUrl } from "maplibre-gl";
+import mapLibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+
+// MapLibre GL JS v6 requires an explicit worker URL when bundled by Vite.
+setWorkerUrl(mapLibreWorkerUrl);
 import { Navigation } from "lucide-react";
 import { MapSearchBox, SelectedSearchResult } from "./MapSearchBox";
 import {
