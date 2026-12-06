@@ -18,6 +18,11 @@ import {
 } from "lucide-react";
 import { Map as MapLibreMap, Marker, NavigationControl } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+import { setWorkerUrl } from "maplibre-gl";
+import mapLibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+
+// MapLibre GL JS v6 requires an explicit worker URL when bundled by Vite.
+setWorkerUrl(mapLibreWorkerUrl);
 
 import { supabase } from "../../../lib/supabase";
 import { VendorTerms } from "../legal/VendorTerms";
