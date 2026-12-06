@@ -454,20 +454,13 @@ export function Products({
   };
 
   const filtered = productList.filter((p) => {
-    const query = search.trim().toLowerCase();
-    const matchSearch = !query || [
-      p.name || "",
-      p.brand || "",
-      p.manufacturer || "",
-      p.sku || "",
-      p.barcode || "",
-      p.variant || ""
-    ].some((value) => String(value).toLowerCase().includes(query));
-
-    const matchCat =
-      activeCategoryId === "All" ||
-      p.category_id === activeCategoryId;
-
+    const tokens = search.trim().toLowerCase().split(/\\s+/).filter(Boolean);
+    const searchable = [
+      p.name, p.brand, p.manufacturer, p.sku, p.barcode, p.variant,
+      p.pack_size, p.product_variant, p.packaging_type, p.weight
+    ].map(value => String(value || "").toLowerCase()).join(" ");
+    const matchSearch = tokens.length === 0 || tokens.every(token => searchable.includes(token));
+    const matchCat = activeCategoryId === "All" || p.category_id === activeCategoryId;
     return matchSearch && matchCat;
   });
 
@@ -494,7 +487,7 @@ export function Products({
 
           <input
             type="text"
-            placeholder="Search products..."
+            placeholder="Search: coca 250 ml, brand, pack size, SKU or barcode..."
             value={search}
             onChange={(e) =>
               setSearch(e.target.value)
