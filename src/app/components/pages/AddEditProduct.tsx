@@ -440,7 +440,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
           ? JSON.stringify(retainedImageUrls)
           : null;
 
-      const finalWeightString = form.weightValue.trim() ? `${form.weightValue.trim()} ${form.weightUnit}` : null;
+
       const numericGst = parseFloat(form.gst_slab) || 0;
       const loosePreset = looseQuantityPresets[form.loose_unit] || looseQuantityPresets.Pcs;
       const looseMin = loosePreset.min;
