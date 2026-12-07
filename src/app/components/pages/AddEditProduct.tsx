@@ -197,7 +197,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
     const name = form.name.trim();
     const brand = form.brand.trim();
     const packSize = form.weightValue.trim() ? `${form.weightValue.trim()} ${form.weightUnit}` : "";
-    if (name.length < 3 || !brand || !packSize || !packagingType.trim()) {
+    if (name.length < 3) {
       setAutoMasterMatch(null);
       setAutoMasterStatus("idle");
       return;
@@ -634,8 +634,21 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
               <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-xs">
                 {autoMasterStatus === "searching" ? "Checking Rivo master catalogue…" : autoMasterStatus === "exact" ? (
                   <div className="flex items-center gap-3">
-                    {autoMasterMatch?.match?.image_url ? <img src={autoMasterMatch.match.image_url} alt="" className="w-14 h-14 object-contain rounded bg-white" /> : null}
-                    <div><p className="font-semibold text-emerald-800">Exact catalogue match found</p><p className="text-slate-700">{autoMasterMatch?.match?.name} · {autoMasterMatch?.match?.pack_size} · {autoMasterMatch?.match?.packaging_type}</p><p className="text-emerald-700">{autoMasterMatch?.match?.image_url ? "Shared catalogue image will be used." : "Matched, but no master image is available yet."}</p></div>
+                    {autoMasterMatch?.match?.image_url ? <img src={autoMasterMatch.match.image_url} alt="" className="w-14 h-14 object-contain rounded bg-white" /> : <div className="w-14 h-14 rounded bg-white border flex items-center justify-center text-[9px] text-slate-400">No image</div>}
+                    <div className="min-w-0 flex-1"><p className="font-semibold text-emerald-800">Exact catalogue match found</p><p className="text-slate-700">{autoMasterMatch?.match?.family_name || autoMasterMatch?.match?.name} · {autoMasterMatch?.match?.product_variant || autoMasterMatch?.match?.packaging_type || "Standard"} · {autoMasterMatch?.match?.pack_size}</p><p className="text-emerald-700">{autoMasterMatch?.match?.image_url ? "Approved shared catalogue image found." : "No approved master image is available yet."}</p>
+                    <button type="button" onClick={() => {
+                      const match = autoMasterMatch.match;
+                      setSelectedMaster(match);
+                      setForm(current => ({ ...current, name: match.family_name || match.name, brand: match.brand || current.brand, barcode: match.barcode || current.barcode }));
+                      const pack = String(match.pack_size || "").trim();
+                      const parsed = pack.match(/^([0-9]+(?:\\.[0-9]+)?)\\s*(kg|g|gm|ml|ltr|l|pcs|bottle|pack|unit|set|dozen)?$/i);
+                      if (parsed) {
+                        const aliases: Record<string, string> = { g: "Gm", gm: "Gm", kg: "Kg", ml: "Ml", l: "Ltr", ltr: "Ltr", pcs: "Pcs", bottle: "Bottle", pack: "Pack", unit: "Unit", set: "Set", dozen: "Dozen" };
+                        setForm(current => ({ ...current, weightValue: parsed[1], weightUnit: aliases[(parsed[2] || "").toLowerCase()] || current.weightUnit }));
+                      }
+                      setPackagingType(match.product_variant || match.packaging_type || packagingType);
+                      setAutoMasterStatus("idle");
+                    }} className="mt-2 rounded-md bg-emerald-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-700">Use this catalogue product</button></div>
                   </div>
                 ) : <p className="text-amber-800">{autoMasterMatch?.reason || "No exact master product match. Select a master product manually or continue without a match."}</p>}
               </div>
