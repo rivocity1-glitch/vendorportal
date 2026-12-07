@@ -172,34 +172,35 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
         data = validated.data;
         error = validated.error;
       } else {
-        const resolved = await supabase.rpc('resolve_vendor_import_master', {
-          p_name: product.name!.trim(),
-          p_brand: product.brand || null,
-          p_pack_size: product.packSize || product.weight || null,
-          p_unit: product.unit || null,
-          p_variant: product.variant || null,
-          p_barcode: product.barcode || null,
-          p_packaging_type: product.packagingType || null
+        // Use the shared catalogue matcher so supplier/vendor-entered names,
+        // common abbreviations and pack-size variants can resolve to an
+        // existing master SKU. The matcher only returns "exact" when its
+        // identity checks are sufficiently strong; ambiguous suggestions
+        // remain in review and are never silently linked.
+        const matched = await supabase.functions.invoke('match-vendor-master-product', {
+          body: {
+            name: product.name!.trim(),
+            brand: product.brand || null,
+            pack_size: product.packSize || product.weight || null,
+            barcode: product.barcode || null
+          }
         });
-        data = resolved.data;
-        error = resolved.error;
+        data = matched.data;
+        error = matched.error;
       }
 
       if (error) {
         throw new Error(`Catalogue matching failed for "${product.name}": ${error.message}`);
       }
 
-      const match = Array.isArray(data) ? data[0] : data;
-      const productId = match?.universal_product_id
-        ? String(match.universal_product_id)
+      const response = Array.isArray(data) ? data[0] : data;
+      const match = response?.status === 'exact' ? response.match : (Array.isArray(response) ? response[0] : response);
+      const productId = match?.id || match?.universal_product_id
+        ? String(match.id || match.universal_product_id)
         : '';
-      const matchMethod = match?.match_method === 'barcode'
+      const matchMethod = match?.barcode_match
         ? 'barcode'
-        : match?.match_method === 'known_alias'
-          ? 'known_alias'
-          : match?.match_method === 'normalized_name'
-            ? 'normalized_name'
-            : null;
+        : 'known_alias';
       engineMatches.set(offset + localIndex, productId
         ? { productId, confidence: 1, matchType: 'Exact', matchMethod }
         : { productId: '', confidence: 0, matchType: 'None', matchMethod: null });
