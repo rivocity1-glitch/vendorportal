@@ -127,9 +127,10 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
 
   if (parsedProducts.length === 0) return { items: [], summary: { total: 0, newProducts: 0, existingProducts: 0, needsReview: 0 } };
 
-  // Match through the existing read-only Supabase RPC. It returns only a
-  // unique master product ID and match method; vendor sessions never read
-  // master product rows or image URLs, and no Edge Function/API key is needed.
+  // Product identity resolution happens once, server-side, during the
+  // authenticated import action. Do not run a separate client-side matcher
+  // here: it creates duplicate logic and can incorrectly push valid products
+  // into a manual review state before the automated importer sees them.
   const { data: categories, error: categoriesError } = await supabase
     .from('product_categories')
     .select('id,name');
@@ -143,69 +144,6 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
     matchType: 'Exact' | 'Fuzzy' | 'None';
     matchMethod?: 'normalized_name' | 'known_alias' | 'barcode' | null;
   }>();
-
-  // Keep requests small for the first single-vendor rollout. The SQL resolver
-  // only auto-links one unambiguous exact identity; all uncertain rows remain
-  // unmatched for manual review.
-  for (let offset = 0; offset < parsedProducts.length; offset += 50) {
-    const chunk = parsedProducts.slice(offset, offset + 50);
-    const namedChunk = chunk
-      .map((product, localIndex) => ({ product, localIndex }))
-      .filter(({ product }) => Boolean(product.name?.trim()));
-    if (namedChunk.length === 0) continue;
-
-    await Promise.all(namedChunk.map(async ({ product, localIndex }) => {
-      let data: any = null;
-      let error: any = null;
-
-      // A catalogue ID from an exported Rivo CSV is a strong candidate, but
-      // validate brand, pack size, variant and packaging before trusting it.
-      if (product.catalogProductId) {
-        const validated = await supabase.rpc('resolve_vendor_import_catalogue_id', {
-          p_catalog_product_id: product.catalogProductId,
-          p_brand: product.brand || null,
-          p_pack_size: product.packSize || product.weight || null,
-          p_unit: product.unit || null,
-          p_variant: product.variant || null,
-          p_packaging_type: product.packagingType || null
-        });
-        data = validated.data;
-        error = validated.error;
-      } else {
-        // Use the shared catalogue matcher so supplier/vendor-entered names,
-        // common abbreviations and pack-size variants can resolve to an
-        // existing master SKU. The matcher only returns "exact" when its
-        // identity checks are sufficiently strong; ambiguous suggestions
-        // remain in review and are never silently linked.
-        const matched = await supabase.functions.invoke('match-vendor-master-product', {
-          body: {
-            name: product.name!.trim(),
-            brand: product.brand || null,
-            pack_size: product.packSize || product.weight || null,
-            barcode: product.barcode || null
-          }
-        });
-        data = matched.data;
-        error = matched.error;
-      }
-
-      if (error) {
-        throw new Error(`Catalogue matching failed for "${product.name}": ${error.message}`);
-      }
-
-      const response = Array.isArray(data) ? data[0] : data;
-      const match = response?.status === 'exact' ? response.match : (Array.isArray(response) ? response[0] : response);
-      const productId = match?.id || match?.universal_product_id
-        ? String(match.id || match.universal_product_id)
-        : '';
-      const matchMethod = match?.barcode_match
-        ? 'barcode'
-        : 'known_alias';
-      engineMatches.set(offset + localIndex, productId
-        ? { productId, confidence: 1, matchType: 'Exact', matchMethod }
-        : { productId: '', confidence: 0, matchType: 'None', matchMethod: null });
-    }));
-  }
 
   const reviewItems: ReviewItem[] = [];
   let newProductsCount = 0;
