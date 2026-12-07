@@ -594,99 +594,24 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         lowStockThreshold: item.lowStockThreshold ?? 5
       });
 
-      // Resolve against the shared master catalogue using the authenticated
-      // Supabase RPC. No Edge Function, browser API key, or master-row read is used.
-      // The resolver returns an ID only when the complete product identity has one
-      // unambiguous exact match; uncertain products remain unlinked.
-      const matchedPayloads: any[] = [];
-      const pendingCatalogueRequests: any[] = [];
-
-      for (const item of selectedItems) {
-        const payload = toPayload(item);
-
-        if (payload.catalogProductId) {
-          const { data: idMatchData, error: idMatchError } = await supabase.rpc(
-            "resolve_vendor_import_catalogue_id",
-            {
-              p_catalog_product_id: payload.catalogProductId,
-              p_brand: payload.brand,
-              p_pack_size: payload.packSize || payload.weight,
-              p_unit: payload.unit,
-              p_variant: payload.productVariant,
-              p_packaging_type: payload.packagingType
-            }
-          );
-
-          if (idMatchError) {
-            throw new Error(
-              `Catalogue ID validation failed for "${payload.name}": ${idMatchError.message}`
-            );
-          }
-
-          const idMatch = Array.isArray(idMatchData) ? idMatchData[0] : idMatchData;
-          payload.catalogProductId = idMatch?.universal_product_id
-            ? String(idMatch.universal_product_id)
-            : null;
-        }
-
-        if (!payload.catalogProductId) {
-          const { data: matchData, error: matchError } = await supabase.rpc(
-            "resolve_vendor_import_master",
-            {
-              p_name: payload.name,
-              p_brand: payload.brand,
-              p_pack_size: payload.packSize || payload.weight,
-              p_unit: payload.unit,
-              p_variant: payload.productVariant,
-              p_barcode: payload.barcode,
-              p_packaging_type: payload.packagingType
-            }
-          );
-
-          if (matchError) {
-            throw new Error(
-              `Catalogue matching failed for "${payload.name}": ${matchError.message}`
-            );
-          }
-
-          const match = Array.isArray(matchData) ? matchData[0] : matchData;
-          if (match?.universal_product_id) {
-            payload.catalogProductId = String(match.universal_product_id);
-          }
-        }
-
-        if (payload.catalogProductId) matchedPayloads.push(payload);
-        else pendingCatalogueRequests.push(payload);
-      }
-
-      let pendingReviewCount = 0;
-      if (pendingCatalogueRequests.length > 0) {
-        const { data: pendingResult, error: pendingError } = await supabase.rpc(
-          "submit_vendor_catalogue_match_requests",
-          { p_requests: pendingCatalogueRequests }
+      // The Edge Function owns catalogue resolution, automatic master creation,
+      // family/variant linking and vendor listing upserts. Unmatched products are
+      // created in the shared catalogue instead of being sent to a manual queue.
+      for (let offset = 0; offset < selectedItems.length; offset += 100) {
+        const batch = selectedItems.slice(offset, offset + 100).map(toPayload);
+        const { data, error: importError } = await supabase.functions.invoke(
+          "automated-vendor-inventory-import",
+          { body: { products: batch } }
         );
-        if (pendingError) throw pendingError;
-        pendingReviewCount = Number(pendingResult?.submitted || 0);
-      }
+        if (importError) throw new Error(`Automated import failed: ${importError.message}`);
+        if (!data) throw new Error("The automated import returned an empty response.");
 
-      // Only confirmed master matches become vendor listings. Unknown products
-      // are queued for admin review and do not create master catalogue rows.
-      for (let offset = 0; offset < matchedPayloads.length; offset += 100) {
-        const batch = matchedPayloads.slice(offset, offset + 100);
-        const { data, error: batchError } = await supabase.rpc("import_vendor_products_batch", {
-          p_products: batch
-        });
-        if (batchError) throw batchError;
-
-        const result = Array.isArray(data) ? data[0] : data;
-        if (!result) throw new Error("The database returned an empty import result.");
-
-        totals.added_vendor_listings += Number(result.added_vendor_listings || 0);
-        totals.updated_vendor_listings += Number(result.updated_vendor_listings || 0);
-        totals.new_shared_catalogue_products += Number(result.new_shared_catalogue_products || 0);
-        totals.inactive_vendor_listings += Number(result.inactive_vendor_listings || 0);
-        totals.failed += Number(result.failed || 0);
-        if (Array.isArray(result.errors)) errors.push(...result.errors);
+        totals.added_vendor_listings += Number(data.added_vendor_listings || 0);
+        totals.updated_vendor_listings += Number(data.updated_vendor_listings || 0);
+        totals.new_shared_catalogue_products += Number(data.new_shared_catalogue_products || 0);
+        totals.inactive_vendor_listings += Number(data.inactive_vendor_listings || 0);
+        totals.failed += Number(data.failed || 0);
+        if (Array.isArray(data.errors)) errors.push(...data.errors);
       }
 
       alert(
@@ -694,7 +619,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         `- Added vendor listings: ${totals.added_vendor_listings}\n` +
         `- Updated vendor listings: ${totals.updated_vendor_listings}\n` +
         `- New shared catalogue products: ${totals.new_shared_catalogue_products}\n` +
-        `- Submitted for catalogue review: ${pendingReviewCount}\n` +
+        
         `- Kept inactive (missing selling price or stock): ${totals.inactive_vendor_listings}\n` +
         `- Failed: ${totals.failed}` +
         (errors.length ? `\n\nFirst error: ${errors[0].name || "Product"} — ${errors[0].error || "Unknown error"}` : "")
