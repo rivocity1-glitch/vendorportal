@@ -533,8 +533,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
       updated_vendor_listings: 0,
       new_shared_catalogue_products: 0,
       inactive_vendor_listings: 0,
-      needs_review: 0,
-      submitted_requests: 0,
+      unmatched_products: 0,
       failed: 0
     };
     const errors: Array<{ name?: string; error?: string }> = [];
@@ -598,7 +597,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
 
       // The Edge Function resolves existing masters using barcode, aliases and
       // weighted identity similarity. It never creates shared master products.
-      // Unmatched/ambiguous rows are sent to Admin catalogue review.
+      // Unmatched/ambiguous rows are skipped; no Admin catalogue request is created.
       for (let offset = 0; offset < selectedItems.length; offset += 100) {
         const batch = selectedItems.slice(offset, offset + 100).map(toPayload);
         const { data, error: importError } = await supabase.functions.invoke(
@@ -612,8 +611,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         totals.updated_vendor_listings += Number(data.updated_vendor_listings || 0);
         totals.new_shared_catalogue_products += Number(data.new_shared_catalogue_products || 0);
         totals.inactive_vendor_listings += Number(data.inactive_vendor_listings || 0);
-        totals.needs_review += Number(data.needs_review || 0);
-        totals.submitted_requests += Number(data.submitted_requests || 0);
+        totals.unmatched_products += Number(data.unmatched_products || 0);
         totals.failed += Number(data.failed || 0);
         if (Array.isArray(data.errors)) errors.push(...data.errors);
       }
@@ -623,7 +621,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         `- Added vendor listings: ${totals.added_vendor_listings}\n` +
         `- Updated vendor listings: ${totals.updated_vendor_listings}\n` +
         `- New shared catalogue products: ${totals.new_shared_catalogue_products}\n` +
-        `- Sent for Admin catalogue review: ${totals.needs_review}\n` +
+        `- Unmatched products skipped: ${totals.unmatched_products}\n` +
         `- Kept inactive (missing selling price or stock): ${totals.inactive_vendor_listings}\n` +
         `- Failed: ${totals.failed}` +
         (errors.length ? `\n\nFirst error: ${errors[0].name || "Product"} — ${errors[0].error || "Unknown error"}` : "")
