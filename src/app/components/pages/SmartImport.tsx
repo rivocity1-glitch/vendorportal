@@ -533,6 +533,8 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
       updated_vendor_listings: 0,
       new_shared_catalogue_products: 0,
       inactive_vendor_listings: 0,
+      needs_review: 0,
+      submitted_requests: 0,
       failed: 0
     };
     const errors: Array<{ name?: string; error?: string }> = [];
@@ -594,9 +596,9 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         lowStockThreshold: item.lowStockThreshold ?? 5
       });
 
-      // The Edge Function owns catalogue resolution, automatic master creation,
-      // family/variant linking and vendor listing upserts. Unmatched products are
-      // created in the shared catalogue instead of being sent to a manual queue.
+      // The Edge Function resolves existing masters using barcode, aliases and
+      // weighted identity similarity. It never creates shared master products.
+      // Unmatched/ambiguous rows are sent to Admin catalogue review.
       for (let offset = 0; offset < selectedItems.length; offset += 100) {
         const batch = selectedItems.slice(offset, offset + 100).map(toPayload);
         const { data, error: importError } = await supabase.functions.invoke(
@@ -610,6 +612,8 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         totals.updated_vendor_listings += Number(data.updated_vendor_listings || 0);
         totals.new_shared_catalogue_products += Number(data.new_shared_catalogue_products || 0);
         totals.inactive_vendor_listings += Number(data.inactive_vendor_listings || 0);
+        totals.needs_review += Number(data.needs_review || 0);
+        totals.submitted_requests += Number(data.submitted_requests || 0);
         totals.failed += Number(data.failed || 0);
         if (Array.isArray(data.errors)) errors.push(...data.errors);
       }
