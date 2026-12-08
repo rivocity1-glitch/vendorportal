@@ -189,10 +189,9 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
           updated.status === "Needs Review" &&
           updated.name?.trim() &&
           Number(updated.sellingPrice) > 0 &&
-          updated.productMatch?.matchType !== "Fuzzy"
+          updated.productMatch?.matchType === "Exact"
         ) {
-          updated.status =
-            updated.productMatch?.matchType === "Exact" ? "Match Found" : "New";
+          updated.status = "Match Found";
         }
 
         return updated;
