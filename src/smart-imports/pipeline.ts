@@ -200,8 +200,11 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
           : match?.match_method === 'normalized_name'
             ? 'normalized_name'
             : null;
+      // ProductMatch.confidence uses a 0-100 scale throughout the import pipeline.
+      // 100 means the SQL resolver returned one unique, fully verified identity;
+      // it is a deterministic verification result, not a statistically calibrated probability.
       engineMatches.set(offset + localIndex, productId
-        ? { productId, confidence: 1, matchType: 'Exact', matchMethod }
+        ? { productId, confidence: 100, matchType: 'Exact', matchMethod }
         : { productId: '', confidence: 0, matchType: 'None', matchMethod: null });
     }));
   }
