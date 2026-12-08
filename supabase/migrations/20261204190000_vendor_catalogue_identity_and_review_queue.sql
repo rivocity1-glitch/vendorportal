@@ -178,14 +178,8 @@ BEGIN
     RETURN;
   END IF;
 
-  -- Without a barcode, require explicit brand, pack and unit evidence.
-  -- Empty incoming fields must never compare equal to empty master fields and
-  -- create a false-positive exact match. Variant and packaging may be blank
-  -- only when both sides are genuinely blank (the equality predicates below).
-  IF v_brand_key = '' OR v_pack_key = '' OR v_unit_key = '' THEN
-    RETURN;
-  END IF;
-
+  -- Without a barcode, every identity dimension must match. Missing pack,
+  -- unit, variant or packaging data is not enough to auto-link a product.
   WITH candidates AS (
     SELECT up.id,
       'normalized_name'::text AS method
