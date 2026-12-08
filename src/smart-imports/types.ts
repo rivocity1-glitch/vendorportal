@@ -9,6 +9,8 @@ export interface ParsedProduct {
   manufacturer: string | null;
   brand?: string | null;
   catalogProductId?: string | null;
+  catalogProductName?: string | null;
+  sourceName?: string | null;
   imageUrl?: string | null;
   description?: string | null;
   categoryId?: string | null;
