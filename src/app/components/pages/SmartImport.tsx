@@ -674,7 +674,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         });
         if (error) throw error;
         const result = Array.isArray(data) ? data[0] : data;
-        pendingReviewCount = Number(result?.submitted || 0) + Number(result?.already_pending || 0);
+        pendingReviewCount = Number(result?.submitted || 0) + Number(result?.already_pending_or_approved || 0);
       }
 
       // The database transaction creates a shared master only for rows that
