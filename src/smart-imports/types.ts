@@ -9,6 +9,8 @@ export interface ParsedProduct {
   manufacturer: string | null;
   brand?: string | null;
   catalogProductId?: string | null;
+  catalogProductName?: string | null;
+  sourceName?: string | null;
   imageUrl?: string | null;
   description?: string | null;
   categoryId?: string | null;
@@ -57,7 +59,7 @@ export interface ProductMatch {
   productId: string;
   confidence: number;
   matchType: 'Exact' | 'Fuzzy' | 'None';
-  matchMethod?: 'normalized_name' | 'known_alias' | 'barcode' | null;
+  matchMethod?: 'normalized_name' | 'known_alias' | 'barcode' | 'fuzzy_verified' | null;
 }
 
 export interface CategoryMatch {

@@ -199,11 +199,39 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
           ? 'known_alias'
           : match?.match_method === 'normalized_name'
             ? 'normalized_name'
-            : null;
+            : match?.match_method === 'fuzzy_verified'
+              ? 'fuzzy_verified'
+              : null;
+      // ProductMatch.confidence uses a 0-100 scale throughout the import pipeline.
+      // 100 means the SQL resolver returned one unique, fully verified identity;
+      // it is a deterministic verification result, not a statistically calibrated probability.
       engineMatches.set(offset + localIndex, productId
-        ? { productId, confidence: 1, matchType: 'Exact', matchMethod }
+        ? matchMethod === 'fuzzy_verified'
+          ? { productId, confidence: 92, matchType: 'Fuzzy', matchMethod }
+          : { productId, confidence: 100, matchType: 'Exact', matchMethod }
         : { productId: '', confidence: 0, matchType: 'None', matchMethod: null });
     }));
+  }
+
+  // Load only the canonical display name and shared image for confirmed matches.
+  // Vendors cannot read or modify the master catalogue rows directly.
+  const catalogueDetailsById = new Map<string, { canonical_name: string; image_url: string | null }>();
+  const matchedCatalogueIds = Array.from(new Set(
+    Array.from(engineMatches.values()).map(match => match.productId).filter(Boolean)
+  ));
+  for (let offset = 0; offset < matchedCatalogueIds.length; offset += 100) {
+    const { data, error } = await supabase.rpc('get_vendor_import_catalogue_details', {
+      p_product_ids: matchedCatalogueIds.slice(offset, offset + 100)
+    });
+    if (error) throw new Error(`Could not load matched catalogue display details: ${error.message}`);
+    (data || []).forEach((row: any) => {
+      if (row?.universal_product_id) {
+        catalogueDetailsById.set(String(row.universal_product_id), {
+          canonical_name: String(row.canonical_name || ''),
+          image_url: row.image_url ? String(row.image_url) : null
+        });
+      }
+    });
   }
 
   const reviewItems: ReviewItem[] = [];
@@ -224,19 +252,27 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
     let status: typeof IMPORT_STATUS[keyof typeof IMPORT_STATUS];
     // Tabular supplier rows may omit the vendor selling price. Keep them selectable;
     // the database creates an inactive vendor offer until the vendor supplies a selling price and stock.
-    if (!product.name || (!isTabularFile(file) && !hasUsablePrice) || productMatch.matchType === 'Fuzzy') {
+    const hasVerifiedCatalogueMatch = productMatch.matchType === 'Exact'
+      || (productMatch.matchType === 'Fuzzy' && productMatch.matchMethod === 'fuzzy_verified');
+    if (!product.name || (!isTabularFile(file) && !hasUsablePrice) || !hasVerifiedCatalogueMatch) {
+      // An unmatched row is not a new master product. It must not be offered
+      // as an importable listing until an administrator adds/links it safely.
       status = IMPORT_STATUS.NEEDS_REVIEW;
       needsReviewCount++;
-    } else if (productMatch.matchType === 'Exact') {
+    } else {
       status = IMPORT_STATUS.MATCH_FOUND;
       existingProductsCount++;
-    } else {
-      status = IMPORT_STATUS.NEW;
-      newProductsCount++;
     }
 
+    const catalogueDetails = productMatch.productId
+      ? catalogueDetailsById.get(productMatch.productId)
+      : undefined;
     const reviewItem: ReviewItem = {
       ...product,
+      sourceName: product.name,
+      name: catalogueDetails?.canonical_name || product.name,
+      catalogProductName: catalogueDetails?.canonical_name || null,
+      imageUrl: catalogueDetails?.image_url || null,
       id: `rev-${i}-${Date.now()}`,
       // OCR rows missing a vendor selling price require manual review; tabular supplier rows may be imported inactive.
       selected: status !== IMPORT_STATUS.NEEDS_REVIEW,
@@ -249,7 +285,7 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
       manufacturer: product.manufacturer ?? null,
       brand: product.brand ?? null,
       catalogProductId: productMatch.matchType === 'Exact' ? productMatch.productId : null,
-      imageUrl: null,
+      imageUrl: catalogueDetails?.image_url || null,
       description: product.description ?? null,
       categoryId: product.categoryId ?? null,
       verificationStatus: product.verificationStatus ?? null,

@@ -189,10 +189,9 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
           updated.status === "Needs Review" &&
           updated.name?.trim() &&
           Number(updated.sellingPrice) > 0 &&
-          updated.productMatch?.matchType !== "Fuzzy"
+          updated.productMatch?.matchType === "Exact"
         ) {
-          updated.status =
-            updated.productMatch?.matchType === "Exact" ? "Match Found" : "New";
+          updated.status = "Match Found";
         }
 
         return updated;
@@ -553,7 +552,10 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
       }
 
       const toPayload = (item: ReviewItem) => ({
-        name: item.name?.trim() || "",
+        // Persist the canonical master name; keep the supplier's original text
+        // separately so the database can independently revalidate the match.
+        name: (item.catalogProductName || item.name)?.trim() || "",
+        sourceName: (item.sourceName || item.name)?.trim() || "",
         // Preserve an exported catalogue ID; it is revalidated against the
         // edited brand, pack size, variant and packaging before import.
         catalogProductId: item.catalogProductId?.trim() || null,
@@ -599,7 +601,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
       // The resolver returns an ID only when the complete product identity has one
       // unambiguous exact match; uncertain products remain unlinked.
       const matchedPayloads: any[] = [];
-      const pendingCatalogueRequests: any[] = [];
+      let unmatchedSkipped = 0;
 
       for (const item of selectedItems) {
         const payload = toPayload(item);
@@ -656,21 +658,11 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         }
 
         if (payload.catalogProductId) matchedPayloads.push(payload);
-        else pendingCatalogueRequests.push(payload);
+        else unmatchedSkipped++;
       }
 
-      let pendingReviewCount = 0;
-      if (pendingCatalogueRequests.length > 0) {
-        const { data: pendingResult, error: pendingError } = await supabase.rpc(
-          "submit_vendor_catalogue_match_requests",
-          { p_requests: pendingCatalogueRequests }
-        );
-        if (pendingError) throw pendingError;
-        pendingReviewCount = Number(pendingResult?.submitted || 0);
-      }
-
-      // Only confirmed master matches become vendor listings. Unknown products
-      // are queued for admin review and do not create master catalogue rows.
+      // Only confirmed, unique master matches become vendor listings.
+      // Unmatched products are skipped and never create Admin review requests.
       for (let offset = 0; offset < matchedPayloads.length; offset += 100) {
         const batch = matchedPayloads.slice(offset, offset + 100);
         const { data, error: batchError } = await supabase.rpc("import_vendor_products_batch", {
@@ -694,7 +686,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         `- Added vendor listings: ${totals.added_vendor_listings}\n` +
         `- Updated vendor listings: ${totals.updated_vendor_listings}\n` +
         `- New shared catalogue products: ${totals.new_shared_catalogue_products}\n` +
-        `- Submitted for catalogue review: ${pendingReviewCount}\n` +
+        `- Unmatched products skipped: ${unmatchedSkipped}\n` +
         `- Kept inactive (missing selling price or stock): ${totals.inactive_vendor_listings}\n` +
         `- Failed: ${totals.failed}` +
         (errors.length ? `\n\nFirst error: ${errors[0].name || "Product"} — ${errors[0].error || "Unknown error"}` : "")
@@ -886,7 +878,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
           <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
 
             <p className="text-xs text-muted-foreground">
-              Verify values extracted from the document layout before completing your catalog synchronization.
+              Matched products use the canonical Rivo catalogue name and shared image. Unmatched or ambiguous products are blocked from import and must be added to the master catalogue first.
             </p>
 
             <div className="flex gap-2">
@@ -1027,7 +1019,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                           type="checkbox"
                           checked={item.status === "Needs Review" ? false : item.selected}
                           disabled={item.status === "Needs Review"}
-                          title={item.status === "Needs Review" ? "This document row needs a product name or manual review" : "Select product; missing vendor price or stock keeps the listing inactive"}
+                          title={item.status === "Needs Review" ? "No unique catalogue match or required invoice details are missing; this row cannot be imported" : "Select product; missing vendor price or stock keeps the listing inactive"}
                           onChange={e =>
                             updateItemField(
                               item.id,
@@ -1050,6 +1042,8 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                           </div>
                           <input
                           value={item.name || ""}
+                          readOnly={Boolean(item.catalogProductId)}
+                          title={item.catalogProductId ? "Canonical catalogue name — locked to the matched master product" : "No safe catalogue match; this row cannot be imported"}
                           onChange={e =>
                             updateItemField(
                               item.id,
