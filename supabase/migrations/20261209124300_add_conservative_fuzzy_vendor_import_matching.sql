@@ -90,9 +90,9 @@ begin
   with scored_candidates as (
     select up.id,
       greatest(
-        extensions.similarity(v_name_key, public.rivocity_normalize_product_name(up.name)),
-        extensions.word_similarity(v_name_key, public.rivocity_normalize_product_name(up.name)),
-        extensions.word_similarity(public.rivocity_normalize_product_name(up.name), v_name_key)
+        public.similarity(v_name_key, public.rivocity_normalize_product_name(up.name)),
+        public.word_similarity(v_name_key, public.rivocity_normalize_product_name(up.name)),
+        public.word_similarity(public.rivocity_normalize_product_name(up.name), v_name_key)
       )::real as score
     from public.universal_products up
     where v_name_key <> ''
@@ -111,9 +111,9 @@ begin
   from (
     select
       greatest(
-        extensions.similarity(v_name_key, public.rivocity_normalize_product_name(up.name)),
-        extensions.word_similarity(v_name_key, public.rivocity_normalize_product_name(up.name)),
-        extensions.word_similarity(public.rivocity_normalize_product_name(up.name), v_name_key)
+        public.similarity(v_name_key, public.rivocity_normalize_product_name(up.name)),
+        public.word_similarity(v_name_key, public.rivocity_normalize_product_name(up.name)),
+        public.word_similarity(public.rivocity_normalize_product_name(up.name), v_name_key)
       )::real as score
     from public.universal_products up
     where lower(trim(coalesce(up.brand, ''))) = v_brand_key
