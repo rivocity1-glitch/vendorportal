@@ -1,7 +1,7 @@
 -- Conservative fuzzy matching for vendor imports.
 -- Fuzzy candidates are only considered after exact name and registered-alias matching fail.
 -- Brand, pack size, unit (when supplied), variant, and packaging type remain identity gates.
-create extension if not exists pg_trgm with schema extensions;
+create extension if not exists pg_trgm with schema public;
 
 create or replace function public.resolve_vendor_import_master(
   p_name text,
