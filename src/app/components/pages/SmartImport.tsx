@@ -522,7 +522,8 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
 
   const handleImportSelected = async () => {
     const selectedItems = items.filter(item => item.selected && item.status !== "Needs Review");
-    if (selectedItems.length === 0) return;
+    const reviewItems = items.filter(item => item.status === "Needs Review");
+    if (selectedItems.length === 0 && reviewItems.length === 0) return;
 
     setIsLoading(true);
     setError(null);
@@ -556,6 +557,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         // separately so the database can independently revalidate the match.
         name: (item.catalogProductName || item.name)?.trim() || "",
         sourceName: (item.sourceName || item.name)?.trim() || "",
+        createCatalogueProduct: item.status === "New",
         // Preserve an exported catalogue ID; it is revalidated against the
         // edited brand, pack size, variant and packaging before import.
         catalogProductId: item.catalogProductId?.trim() || null,
@@ -596,75 +598,85 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         lowStockThreshold: item.lowStockThreshold ?? 5
       });
 
-      // Resolve against the shared master catalogue using the authenticated
-      // Supabase RPC. No Edge Function, browser API key, or master-row read is used.
-      // The resolver returns an ID only when the complete product identity has one
-      // unambiguous exact match; uncertain products remain unlinked.
-      const matchedPayloads: any[] = [];
-      let unmatchedSkipped = 0;
+      // Recheck the database decision at commit time. A product is either
+      // linked to an existing universal SKU, created as a genuinely new SKU,
+      // or sent to the admin queue when a possible duplicate remains.
+      const importPayloads: any[] = [];
+      const pendingCatalogueRequests: any[] = [];
+      let pendingReviewCount = 0;
 
       for (const item of selectedItems) {
         const payload = toPayload(item);
 
         if (payload.catalogProductId) {
-          const { data: idMatchData, error: idMatchError } = await supabase.rpc(
-            "resolve_vendor_import_catalogue_id",
-            {
-              p_catalog_product_id: payload.catalogProductId,
-              p_brand: payload.brand,
-              p_pack_size: payload.packSize || payload.weight,
-              p_unit: payload.unit,
-              p_variant: payload.productVariant,
-              p_packaging_type: payload.packagingType
-            }
-          );
-
-          if (idMatchError) {
-            throw new Error(
-              `Catalogue ID validation failed for "${payload.name}": ${idMatchError.message}`
-            );
-          }
-
-          const idMatch = Array.isArray(idMatchData) ? idMatchData[0] : idMatchData;
-          payload.catalogProductId = idMatch?.universal_product_id
-            ? String(idMatch.universal_product_id)
+          const { data, error } = await supabase.rpc("resolve_vendor_import_catalogue_id", {
+            p_catalog_product_id: payload.catalogProductId,
+            p_brand: payload.brand,
+            p_pack_size: payload.packSize || payload.weight,
+            p_unit: payload.unit,
+            p_variant: payload.productVariant,
+            p_packaging_type: payload.packagingType
+          });
+          if (error) throw new Error(`Catalogue ID validation failed for "${payload.sourceName}": ${error.message}`);
+          const validated = Array.isArray(data) ? data[0] : data;
+          payload.catalogProductId = validated?.universal_product_id
+            ? String(validated.universal_product_id)
             : null;
         }
 
         if (!payload.catalogProductId) {
-          const { data: matchData, error: matchError } = await supabase.rpc(
-            "resolve_vendor_import_master",
-            {
-              p_name: payload.name,
-              p_brand: payload.brand,
-              p_pack_size: payload.packSize || payload.weight,
-              p_unit: payload.unit,
-              p_variant: payload.productVariant,
-              p_barcode: payload.barcode,
-              p_packaging_type: payload.packagingType
-            }
-          );
+          const { data, error } = await supabase.rpc("classify_vendor_import_master", {
+            p_name: payload.sourceName || payload.name,
+            p_brand: payload.brand,
+            p_pack_size: payload.packSize || payload.weight,
+            p_unit: payload.unit,
+            p_variant: payload.productVariant,
+            p_barcode: payload.barcode,
+            p_packaging_type: payload.packagingType
+          });
+          if (error) throw new Error(`Catalogue matching failed for "${payload.sourceName}": ${error.message}`);
 
-          if (matchError) {
-            throw new Error(
-              `Catalogue matching failed for "${payload.name}": ${matchError.message}`
-            );
-          }
-
-          const match = Array.isArray(matchData) ? matchData[0] : matchData;
-          if (match?.universal_product_id) {
-            payload.catalogProductId = String(match.universal_product_id);
+          const decision = Array.isArray(data) ? data[0] : data;
+          if (decision?.decision === "match" && decision.universal_product_id) {
+            payload.catalogProductId = String(decision.universal_product_id);
+            payload.createCatalogueProduct = false;
+          } else if (decision?.decision === "new") {
+            payload.catalogProductId = null;
+            payload.createCatalogueProduct = true;
+            // New shared catalogue rows use the supplier's entered name as the
+            // first canonical name. Later verified supplier names are stored as aliases.
+            payload.name = payload.sourceName || payload.name;
+          } else {
+            pendingCatalogueRequests.push(payload);
+            continue;
           }
         }
 
-        if (payload.catalogProductId) matchedPayloads.push(payload);
-        else unmatchedSkipped++;
+        importPayloads.push(payload);
       }
 
-      // Only confirmed, unique master matches become vendor listings.
-      // Unmatched products are skipped and never create Admin review requests.
-      for (let offset = 0; offset < matchedPayloads.length; offset += 100) {
-        const batch = matchedPayloads.slice(offset, offset + 100);
+      // Send ambiguous rows to the admin review queue. A clean "no candidate"
+      // result is not queued: it becomes a new shared catalogue product above.
+      for (const item of reviewItems) {
+        const payload = toPayload(item);
+        payload.catalogProductId = null;
+        payload.createCatalogueProduct = false;
+        pendingCatalogueRequests.push(payload);
+      }
+
+      if (pendingCatalogueRequests.length > 0) {
+        const { data, error } = await supabase.rpc("submit_vendor_catalogue_match_requests", {
+          p_requests: pendingCatalogueRequests
+        });
+        if (error) throw error;
+        const result = Array.isArray(data) ? data[0] : data;
+        pendingReviewCount = Number(result?.submitted || 0) + Number(result?.already_pending || 0);
+      }
+
+      // The database transaction creates a shared master only for rows that
+      // were classified as new, and creates vendor listings linked to that ID.
+      for (let offset = 0; offset < importPayloads.length; offset += 100) {
+        const batch = importPayloads.slice(offset, offset + 100);
         const { data, error: batchError } = await supabase.rpc("import_vendor_products_batch", {
           p_products: batch
         });
@@ -686,7 +698,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         `- Added vendor listings: ${totals.added_vendor_listings}\n` +
         `- Updated vendor listings: ${totals.updated_vendor_listings}\n` +
         `- New shared catalogue products: ${totals.new_shared_catalogue_products}\n` +
-        `- Unmatched products skipped: ${unmatchedSkipped}\n` +
+        `- Sent for admin review: ${pendingReviewCount}\n` +
         `- Kept inactive (missing selling price or stock): ${totals.inactive_vendor_listings}\n` +
         `- Failed: ${totals.failed}` +
         (errors.length ? `\n\nFirst error: ${errors[0].name || "Product"} — ${errors[0].error || "Unknown error"}` : "")
