@@ -141,12 +141,13 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
     productId: string;
     confidence: number;
     matchType: 'Exact' | 'Fuzzy' | 'None';
-    matchMethod?: 'normalized_name' | 'known_alias' | 'barcode' | null;
+    matchMethod?: 'normalized_name' | 'known_alias' | 'barcode' | 'fuzzy_verified' | null;
+    decision: 'match' | 'new' | 'review';
   }>();
 
-  // Keep requests small for the first single-vendor rollout. The SQL resolver
-  // only auto-links one unambiguous exact identity; all uncertain rows remain
-  // unmatched for manual review.
+  // The database makes the authoritative three-way decision:
+  // match an existing SKU, create a genuinely new SKU, or hold a possible
+  // duplicate for admin review. The browser never guesses "new" from no match.
   for (let offset = 0; offset < parsedProducts.length; offset += 50) {
     const chunk = parsedProducts.slice(offset, offset + 50);
     const namedChunk = chunk
@@ -155,11 +156,9 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
     if (namedChunk.length === 0) continue;
 
     await Promise.all(namedChunk.map(async ({ product, localIndex }) => {
-      let data: any = null;
+      let classified: any = null;
       let error: any = null;
 
-      // A catalogue ID from an exported Rivo CSV is a strong candidate, but
-      // validate brand, pack size, variant and packaging before trusting it.
       if (product.catalogProductId) {
         const validated = await supabase.rpc('resolve_vendor_import_catalogue_id', {
           p_catalog_product_id: product.catalogProductId,
@@ -169,10 +168,19 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
           p_variant: product.variant || null,
           p_packaging_type: product.packagingType || null
         });
-        data = validated.data;
         error = validated.error;
-      } else {
-        const resolved = await supabase.rpc('resolve_vendor_import_master', {
+        const row = Array.isArray(validated.data) ? validated.data[0] : validated.data;
+        if (row?.universal_product_id) {
+          classified = {
+            decision: 'match',
+            universal_product_id: row.universal_product_id,
+            match_method: row.match_method || 'normalized_name'
+          };
+        }
+      }
+
+      if (!classified && !error) {
+        const result = await supabase.rpc('classify_vendor_import_master', {
           p_name: product.name!.trim(),
           p_brand: product.brand || null,
           p_pack_size: product.packSize || product.weight || null,
@@ -181,35 +189,30 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
           p_barcode: product.barcode || null,
           p_packaging_type: product.packagingType || null
         });
-        data = resolved.data;
-        error = resolved.error;
+        error = result.error;
+        classified = Array.isArray(result.data) ? result.data[0] : result.data;
       }
 
       if (error) {
         throw new Error(`Catalogue matching failed for "${product.name}": ${error.message}`);
       }
 
-      const match = Array.isArray(data) ? data[0] : data;
-      const productId = match?.universal_product_id
-        ? String(match.universal_product_id)
+      const productId = classified?.universal_product_id
+        ? String(classified.universal_product_id)
         : '';
-      const matchMethod = match?.match_method === 'barcode'
-        ? 'barcode'
-        : match?.match_method === 'known_alias'
-          ? 'known_alias'
-          : match?.match_method === 'normalized_name'
-            ? 'normalized_name'
-            : match?.match_method === 'fuzzy_verified'
-              ? 'fuzzy_verified'
-              : null;
-      // ProductMatch.confidence uses a 0-100 scale throughout the import pipeline.
-      // 100 means the SQL resolver returned one unique, fully verified identity;
-      // it is a deterministic verification result, not a statistically calibrated probability.
-      engineMatches.set(offset + localIndex, productId
-        ? matchMethod === 'fuzzy_verified'
-          ? { productId, confidence: 92, matchType: 'Fuzzy', matchMethod }
-          : { productId, confidence: 100, matchType: 'Exact', matchMethod }
-        : { productId: '', confidence: 0, matchType: 'None', matchMethod: null });
+      const decision = productId ? 'match' : (classified?.decision === 'new' ? 'new' : 'review');
+      const method = classified?.match_method;
+      const matchMethod = method === 'barcode' || method === 'known_alias'
+        || method === 'normalized_name' || method === 'fuzzy_verified'
+        ? method : null;
+
+      engineMatches.set(offset + localIndex, {
+        productId,
+        decision,
+        confidence: productId ? (matchMethod === 'fuzzy_verified' ? 92 : 100) : 0,
+        matchType: productId ? (matchMethod === 'fuzzy_verified' ? 'Fuzzy' : 'Exact') : 'None',
+        matchMethod
+      });
     }));
   }
 
@@ -242,7 +245,7 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
   for (let i = 0; i < parsedProducts.length; i++) {
     const product = parsedProducts[i];
     const categoryMatch = matchCategory(product);
-    const productMatch = engineMatches.get(i) || { productId: '', confidence: 0, matchType: 'None' as const };
+    const productMatch = engineMatches.get(i) || { productId: '', confidence: 0, matchType: 'None' as const, decision: 'review' as const };
 
     // For CSVs, the explicit Vendor Category always wins over name-based guessing.
     const finalCategory = resolveCategoryId(product, categories, categoryMatch.categoryName);
@@ -254,14 +257,19 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
     // the database creates an inactive vendor offer until the vendor supplies a selling price and stock.
     const hasVerifiedCatalogueMatch = productMatch.matchType === 'Exact'
       || (productMatch.matchType === 'Fuzzy' && productMatch.matchMethod === 'fuzzy_verified');
-    if (!product.name || (!isTabularFile(file) && !hasUsablePrice) || !hasVerifiedCatalogueMatch) {
-      // An unmatched row is not a new master product. It must not be offered
-      // as an importable listing until an administrator adds/links it safely.
+    if (!product.name || (!isTabularFile(file) && !hasUsablePrice)) {
       status = IMPORT_STATUS.NEEDS_REVIEW;
       needsReviewCount++;
-    } else {
+    } else if (productMatch.decision === 'new') {
+      status = IMPORT_STATUS.NEW;
+      newProductsCount++;
+    } else if (productMatch.decision === 'match' && hasVerifiedCatalogueMatch) {
       status = IMPORT_STATUS.MATCH_FOUND;
       existingProductsCount++;
+    } else {
+      // Possible duplicate or insufficient identity: do not create a second SKU.
+      status = IMPORT_STATUS.NEEDS_REVIEW;
+      needsReviewCount++;
     }
 
     const catalogueDetails = productMatch.productId
@@ -284,7 +292,7 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
       mrp: product.mrp ?? null,
       manufacturer: product.manufacturer ?? null,
       brand: product.brand ?? null,
-      catalogProductId: productMatch.matchType === 'Exact' ? productMatch.productId : null,
+      catalogProductId: productMatch.decision === 'match' ? productMatch.productId : null,
       imageUrl: catalogueDetails?.image_url || null,
       description: product.description ?? null,
       categoryId: product.categoryId ?? null,
@@ -315,7 +323,7 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
       invoiceRaw: product.rawText ?? null,
       status,
       // Preserve the SQL resolver's exact-match reason for audit/debugging.
-      productMatch: productMatch.matchType !== 'None' ? productMatch : null,
+      productMatch: productMatch.decision === 'match' ? productMatch : null,
       categoryMatch: categoryMatch.confidence > 0 ? categoryMatch : null
     };
 
