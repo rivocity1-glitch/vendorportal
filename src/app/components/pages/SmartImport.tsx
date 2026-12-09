@@ -890,7 +890,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
           <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
 
             <p className="text-xs text-muted-foreground">
-              Matched products use the canonical Rivo catalogue name and shared image. Unmatched or ambiguous products are blocked from import and must be added to the master catalogue first.
+              Existing products link to the shared catalogue. Clearly new products create one shared catalogue entry. Possible duplicates or incomplete identities are sent to Admin for review.
             </p>
 
             <div className="flex gap-2">
@@ -907,17 +907,14 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                 type="button"
                 onClick={handleImportSelected}
                 disabled={
-                  items.filter(
-                    i => i.selected
-                  ).length === 0
+                  items.filter(i => i.selected).length === 0 &&
+                  items.filter(i => i.status === "Needs Review").length === 0
                 }
                 className="h-9 px-4 rounded-lg bg-[#10B981] hover:bg-[#059669] text-white text-sm font-medium flex items-center justify-center gap-2 disabled:opacity-50"
               >
                 <Save className="w-4 h-4" />
-                Import Selected (
-                {items.filter(
-                  i => i.selected
-                ).length}
+                Process Import (
+                {items.filter(i => i.selected).length} import · {items.filter(i => i.status === "Needs Review").length} review
                 )
               </button>
 
