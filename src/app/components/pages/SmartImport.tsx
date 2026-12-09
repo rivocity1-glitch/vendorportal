@@ -647,6 +647,9 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
             // first canonical name. Later verified supplier names are stored as aliases.
             payload.name = payload.sourceName || payload.name;
           } else {
+            payload.name = payload.sourceName || payload.name;
+            payload.catalogProductId = null;
+            payload.createCatalogueProduct = false;
             pendingCatalogueRequests.push(payload);
             continue;
           }
@@ -659,6 +662,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
       // result is not queued: it becomes a new shared catalogue product above.
       for (const item of reviewItems) {
         const payload = toPayload(item);
+        payload.name = payload.sourceName || payload.name;
         payload.catalogProductId = null;
         payload.createCatalogueProduct = false;
         pendingCatalogueRequests.push(payload);
