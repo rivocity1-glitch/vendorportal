@@ -515,17 +515,15 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
         savedProductId = insertedProduct.id;
       }
 
-      const automaticMatchId = autoMasterStatus === "exact" ? autoMasterMatch?.match?.id : null;
-      const resolvedMasterId = selectedMaster?.id || automaticMatchId;
-      if (resolvedMasterId) {
-        const { error: linkError } = await supabase
-          .from("products")
-          .update({ universal_product_id: resolvedMasterId })
-          .eq("id", savedProductId)
-          .eq("vendor_id", vendor.id);
-        if (linkError) throw new Error(`Product saved, but shared catalogue linking failed: ${linkError.message}`);
-      } else {
-        await resolveUniversalProduct(savedProductId);
+      // Only link when the vendor explicitly selects a catalogue SKU.
+      // Fuzzy/automatic suggestions must never silently choose a product variant.
+      if (selectedMaster?.id) {
+        const { data: linkedVariantId, error: linkError } = await supabase.rpc("link_vendor_product_to_master", {
+          p_product_id: savedProductId,
+          p_universal_product_id: selectedMaster.id
+        });
+        if (linkError) throw new Error(`Product saved, but shared catalogue variant linking failed: ${linkError.message}`);
+        if (!linkedVariantId) throw new Error("Product saved, but no shared catalogue variant was linked.");
       }
 
       let uploadedVendorImageUrls: string[] = [];
