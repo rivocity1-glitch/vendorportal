@@ -141,8 +141,10 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
     productId: string;
     confidence: number;
     matchType: 'Exact' | 'Fuzzy' | 'None';
-    matchMethod?: 'normalized_name' | 'known_alias' | 'barcode' | 'fuzzy_verified' | null;
+    matchMethod?: 'normalized_name' | 'known_alias' | 'barcode' | 'fuzzy_verified' | 'family_variant_verified' | 'family_variant_barcode' | null;
     decision: 'match' | 'new' | 'review';
+    reviewReason?: string | null;
+    potentialMatchCount?: number;
   }>();
 
   // The database makes the authoritative three-way decision:
