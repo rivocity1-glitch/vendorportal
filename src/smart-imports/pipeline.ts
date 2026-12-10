@@ -204,14 +204,25 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
       const method = classified?.match_method;
       const matchMethod = method === 'barcode' || method === 'known_alias'
         || method === 'normalized_name' || method === 'fuzzy_verified'
+        || method === 'family_variant_verified' || method === 'family_variant_barcode'
         ? method : null;
+      const potentialMatchCount = Number(classified?.potential_match_count || 0);
+      const reviewReason = decision !== 'review' ? null
+        : !product.brand ? 'Brand is missing; Rivo cannot safely identify the manufacturer.'
+        : !(product.packSize || product.weight) ? 'Pack size is missing; Rivo cannot verify the exact sellable SKU.'
+        : product.barcode ? 'The supplied barcode did not resolve to one unique compatible master product.'
+        : potentialMatchCount > 0
+          ? `Rivo found ${potentialMatchCount} similar catalogue candidate(s) with the same brand and pack size, but no unique product/variant match.`
+          : 'The product identity is incomplete or does not meet the safe auto-match rules. Add a barcode or clearer variant/packaging details.';
 
       engineMatches.set(offset + localIndex, {
         productId,
         decision,
         confidence: productId ? (matchMethod === 'fuzzy_verified' ? 92 : 100) : 0,
         matchType: productId ? (matchMethod === 'fuzzy_verified' ? 'Fuzzy' : 'Exact') : 'None',
-        matchMethod
+        matchMethod,
+        reviewReason,
+        potentialMatchCount
       });
     }));
   }
@@ -324,6 +335,7 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
       status,
       // Preserve the SQL resolver's exact-match reason for audit/debugging.
       productMatch: productMatch.decision === 'match' ? productMatch : null,
+      catalogueReviewReason: productMatch.reviewReason || null,
       categoryMatch: categoryMatch.confidence > 0 ? categoryMatch : null
     };
 
