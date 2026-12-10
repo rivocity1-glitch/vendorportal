@@ -147,9 +147,9 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
     potentialMatchCount?: number;
   }>();
 
-  // The database makes the authoritative three-way decision:
-  // match an existing SKU, create a genuinely new SKU, or hold a possible
-  // duplicate for admin review. The browser never guesses "new" from no match.
+  // The database makes the authoritative identity decision. Complete but ambiguous identities
+  // become provisional catalogue SKUs with pending verification; incomplete or barcode-conflict
+  // rows remain in the vendor's import preview and are never sent to an admin queue.
   for (let offset = 0; offset < parsedProducts.length; offset += 50) {
     const chunk = parsedProducts.slice(offset, offset + 50);
     const namedChunk = chunk
@@ -202,7 +202,8 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
       const productId = classified?.universal_product_id
         ? String(classified.universal_product_id)
         : '';
-      const decision = productId ? 'match' : (classified?.decision === 'new' ? 'new' : 'review');
+      const hasCompleteIdentity = Boolean(product.brand?.trim() && (product.packSize || product.weight)?.trim() && !product.barcode?.trim());
+      const decision = productId ? 'match' : (classified?.decision === 'new' || (classified?.decision === 'review' && hasCompleteIdentity) ? 'new' : 'review');
       const method = classified?.match_method;
       const matchMethod = method === 'barcode' || method === 'known_alias'
         || method === 'normalized_name' || method === 'fuzzy_verified'
