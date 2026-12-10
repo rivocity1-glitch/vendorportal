@@ -19,7 +19,7 @@ export interface Vendor {
   phone: string;
   shop_code: string;
   status: string;
-  category_id: string;
+  category_id: string | null;
   business_category_id: string | null;
 }
 
