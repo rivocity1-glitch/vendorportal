@@ -288,8 +288,9 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
       try {
         const { data, error } = await supabase
           .from("product_categories")
-          .select("id, name, status, display_order")
+          .select("id, name, status, display_order, parent_id")
           .eq("status", "active")
+          .not("parent_id", "is", null)
           .order("display_order", { ascending: true })
           .order("name", { ascending: true });
         if (error) {
