@@ -170,7 +170,7 @@ function calculateScore(normalizedName: string, keywords: string[]): number {
  */
 export function matchCategory(product: ParsedProduct): CategoryMatch {
   const fallbackMatch: CategoryMatch = {
-    categoryName: 'Grocery',
+    categoryName: 'Other',
     confidence: 0,
   };
 
@@ -180,7 +180,7 @@ export function matchCategory(product: ParsedProduct): CategoryMatch {
 
   try {
     const normalizedName = normalizeText(product.name);
-    let bestCategory: string = 'Grocery';
+    let bestCategory: string = 'Other';
     let maxScore = 0;
 
     for (const [category, keywords] of Object.entries(CATEGORY_KEYWORDS)) {
