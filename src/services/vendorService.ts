@@ -20,6 +20,7 @@ export interface Vendor {
   shop_code: string;
   status: string;
   category_id: string;
+  business_category_id: string | null;
 }
 
 export interface VendorProfile {
@@ -95,7 +96,7 @@ export async function getCurrentVendor(): Promise<ServiceResponse<Vendor>> {
 
     const { data, error } = await supabase
       .from('vendors')
-      .select('id, auth_user_id, shop_name, owner_name, email, phone, shop_code, status, category_id')
+      .select('id, auth_user_id, shop_name, owner_name, email, phone, shop_code, status, category_id, business_category_id')
       .eq('auth_user_id', authData.user.id)
       .single();
 
