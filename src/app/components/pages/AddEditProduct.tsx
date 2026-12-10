@@ -502,6 +502,17 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
         });
         if (linkError) throw new Error(`Product saved, but shared catalogue variant linking failed: ${linkError.message}`);
         if (!linkedVariantId) throw new Error("Product saved, but no shared catalogue variant was linked.");
+      } else {
+        // Link only a single exact catalogue identity match. Ambiguous or new
+        // products remain valid vendor listings and are never silently merged.
+        const { data: resolvedRows, error: resolveError } = await supabase.rpc("resolve_product_master", {
+          p_product_id: savedProductId
+        });
+        if (resolveError) {
+          console.warn("Product saved without a shared catalogue link:", resolveError.message);
+        } else if (!Array.isArray(resolvedRows) || !resolvedRows[0]?.universal_product_id) {
+          console.info("No unique exact shared catalogue match; vendor listing remains independent.");
+        }
       }
 
       let uploadedVendorImageUrls: string[] = [];
