@@ -49,7 +49,7 @@ const CATEGORY_KEYWORDS: Record<string, string[]> = {
   'Fruits & Vegetables': ['apple', 'banana', 'tomato', 'potato', 'onion', 'garlic', 'ginger', 'fruit', 'vegetable', 'mango', 'orange', 'lemon', 'chilli', 'chili', 'capsicum', 'spinach', 'coriander', 'mint', 'cabbage', 'cauliflower', 'carrot', 'cucumber'],
   'Personal Care': ['personal care', 'hygiene products'],
   'Medical': ['tablet', 'capsule', 'syrup', 'injection', 'ointment', 'paracetamol', 'medicine', 'pharmaceutical', 'bandage', 'antiseptic', 'dettol', 'savlon', 'dextrose'],
-  'Electronics': ['electronics', 'electrical appliance', 'usb', 'display', 'monitor', 'led', 'battery', 'adapter', 'tv', 'hdmi', 'wire', 'circuit', 'cpu', 'ram', 'ssd', 'hdd', 'mouse', 'keyboard', 'plug', 'socket'],
+  'Electronics': ['electronics', 'electrical appliance', 'usb', 'display', 'monitor', 'battery', 'adapter', 'hdmi', 'wire', 'circuit', 'cpu', 'ram', 'ssd', 'hdd', 'mouse', 'keyboard', 'plug', 'socket'],
   'Smartphones': ['phone', 'mobile', 'smartphone', 'sim'],
   'Mobile Cases & Protection': ['tempered', 'case', 'cover', 'screen guard', 'backcover'],
   'Fashion': ['shirt', 'tshirt', 'jeans', 'pants', 'socks', 'jacket', 'shoes', 'clothing', 'trousers', 'saree', 'kurti', 'dress', 'suit', 'innerwear', 'belt', 'scarf', 'denim', 'footwear'],
