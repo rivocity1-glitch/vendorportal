@@ -203,14 +203,14 @@ export function Profile() {
 
       const { data: categoriesData, error: categoriesError } =
         await supabase
-          .from("product_categories")
+          .from("vendor_business_categories")
           .select("id, name")
           .eq("status", "active")
           .order("display_order", { ascending: true });
 
       if (categoriesError) {
         console.error(
-          "Failed to load canonical product categories:",
+          "Failed to load canonical vendor business categories:",
           categoriesError
         );
       }
