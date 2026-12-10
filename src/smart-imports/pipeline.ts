@@ -144,6 +144,7 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
   const { data: categories, error: categoriesError } = await supabase
     .from('product_categories')
     .select('id,name')
+    .eq('status', 'active')
     .not('parent_id', 'is', null);
   if (categoriesError) {
     throw new Error(`Could not load product categories: ${categoriesError.message}`);
