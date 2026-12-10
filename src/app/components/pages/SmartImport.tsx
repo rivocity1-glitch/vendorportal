@@ -681,7 +681,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
       // were classified as new, and creates vendor listings linked to that ID.
       for (let offset = 0; offset < importPayloads.length; offset += 100) {
         const batch = importPayloads.slice(offset, offset + 100);
-        const { data, error: batchError } = await supabase.rpc("import_vendor_products_batch", {
+        const { data, error: batchError } = await supabase.rpc("import_vendor_products_batch_with_family", {
           p_products: batch
         });
         if (batchError) throw batchError;
