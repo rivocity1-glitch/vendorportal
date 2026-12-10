@@ -210,7 +210,7 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
         || method === 'family_variant_verified' || method === 'family_variant_barcode'
         ? method : null;
       const potentialMatchCount = Number(classified?.potential_match_count || 0);
-      const reviewReason = decision !== 'review' ? null
+      const reviewReason = classified?.decision !== 'review' ? null
         : !product.brand ? 'Brand is missing; Rivo cannot safely identify the manufacturer.'
         : !(product.packSize || product.weight) ? 'Pack size is missing; Rivo cannot verify the exact sellable SKU.'
         : product.barcode ? 'The supplied barcode did not resolve to one unique compatible master product.'
