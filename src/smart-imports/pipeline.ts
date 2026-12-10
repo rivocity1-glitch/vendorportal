@@ -39,13 +39,24 @@ function resolveCategoryId(product: ParsedProduct, categories: { id: string; nam
 
     const aliases: Record<string, string[]> = {
       pharmacy: ['medical'],
-      'pet store': ['pet supplies'],
-      'general store': ['home and kitchen', 'grocery'],
+      'pet store': ['pet food'],
+      'pet supplies': ['pet food'],
+      'general store': ['grocery'],
+      'grocery store': ['grocery'],
+      'supermarket': ['grocery'],
+      'convenience store': ['grocery'],
+      'fruit vegetable store': ['fruits and vegetables'],
+      'dairy store': ['dairy'],
+      'bakery store': ['bakery'],
+      'beverage store': ['beverages'],
       'beauty cosmetics': ['personal care'],
-      hardware: ['hardware'],
+      hardware: ['tools and hardware'],
+      'hardware store': ['tools and hardware'],
       stationery: ['stationery'],
       electronics: ['electronics'],
       fashion: ['fashion'],
+      'fashion store': ['fashion'],
+      'mobile shop': ['smartphones'],
       grocery: ['grocery']
     };
 
