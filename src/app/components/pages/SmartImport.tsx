@@ -558,6 +558,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         name: (item.catalogProductName || item.name)?.trim() || "",
         sourceName: (item.sourceName || item.name)?.trim() || "",
         createCatalogueProduct: item.status === "New",
+        catalogueReviewReason: item.catalogueReviewReason || null,
         // Preserve an exported catalogue ID; it is revalidated against the
         // edited brand, pack size, variant and packaging before import.
         catalogProductId: item.catalogProductId?.trim() || null,
@@ -650,6 +651,16 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
             payload.name = payload.sourceName || payload.name;
             payload.catalogProductId = null;
             payload.createCatalogueProduct = false;
+            const potentialCount = Number(decision?.potential_match_count || 0);
+            payload.catalogueReviewReason = !payload.brand
+              ? "Brand is missing; Rivo cannot safely identify the manufacturer."
+              : !(payload.packSize || payload.weight)
+                ? "Pack size is missing; Rivo cannot verify the exact sellable SKU."
+                : payload.barcode
+                  ? "The supplied barcode did not resolve to one unique compatible master product."
+                  : potentialCount > 0
+                    ? `Rivo found ${potentialCount} similar catalogue candidate(s) with the same brand and pack size, but no unique product/variant match.`
+                    : "The product identity is incomplete or does not meet the safe auto-match rules. Add a barcode or clearer variant/packaging details.";
             pendingCatalogueRequests.push(payload);
             continue;
           }
