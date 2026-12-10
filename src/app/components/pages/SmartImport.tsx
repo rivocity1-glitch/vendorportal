@@ -76,6 +76,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         const { data, error: sbError } = await supabase
           .from("product_categories")
           .select("id, name")
+          .eq("status", "active")
           .not("parent_id", "is", null)
           .order("name");
 
