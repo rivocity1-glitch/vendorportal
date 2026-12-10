@@ -132,7 +132,8 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
   // master product rows or image URLs, and no Edge Function/API key is needed.
   const { data: categories, error: categoriesError } = await supabase
     .from('product_categories')
-    .select('id,name');
+    .select('id,name')
+    .not('parent_id', 'is', null);
   if (categoriesError) {
     throw new Error(`Could not load product categories: ${categoriesError.message}`);
   }
