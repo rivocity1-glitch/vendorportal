@@ -288,8 +288,9 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
       try {
         const { data, error } = await supabase
           .from("product_categories")
-          .select("id, name, status, display_order")
+          .select("id, name, status, display_order, parent_id")
           .eq("status", "active")
+          .not("parent_id", "is", null)
           .order("display_order", { ascending: true })
           .order("name", { ascending: true });
         if (error) {
@@ -360,28 +361,6 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
     setIsImageError(false);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
-
-  // Link the vendor listing to the shared master catalogue. Product identity
-  // is shared; vendor images remain private overrides on the vendor listing.
-  const resolveUniversalProduct = async (productId: string): Promise<void> => {
-    const { error } = await supabase.rpc("resolve_product_master", {
-      p_product_id: productId
-    });
-    if (error) {
-      throw new Error(`Product saved, but catalogue matching failed: ${error.message}`);
-    }
-
-    const { data, error: linkError } = await supabase
-      .from("products")
-      .select("universal_product_id")
-      .eq("id", productId)
-      .single();
-    if (linkError) {
-      throw new Error(`Product saved, but its shared catalogue link could not be loaded: ${linkError.message}`);
-    }
-    return data?.universal_product_id || null;
-  };
-
 
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -524,6 +503,17 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
         });
         if (linkError) throw new Error(`Product saved, but shared catalogue variant linking failed: ${linkError.message}`);
         if (!linkedVariantId) throw new Error("Product saved, but no shared catalogue variant was linked.");
+      } else {
+        // Link only a single exact catalogue identity match. Ambiguous or new
+        // products remain valid vendor listings and are never silently merged.
+        const { data: resolvedRows, error: resolveError } = await supabase.rpc("resolve_product_master", {
+          p_product_id: savedProductId
+        });
+        if (resolveError) {
+          console.warn("Product saved without a shared catalogue link:", resolveError.message);
+        } else if (!Array.isArray(resolvedRows) || !resolvedRows[0]?.universal_product_id) {
+          console.info("No unique exact shared catalogue match; vendor listing remains independent.");
+        }
       }
 
       let uploadedVendorImageUrls: string[] = [];

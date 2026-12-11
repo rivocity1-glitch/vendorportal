@@ -165,14 +165,23 @@ export function Profile() {
         if (canonicalMatch) return canonicalMatch;
 
         const legacyAliases: Record<string, string> = {
-          "personal care": "Personal Care",
-          personalcare: "Personal Care",
-          "home and kitchen": "Home & Kitchen",
-          "home & kitchen": "Home & Kitchen",
-          "fruits and vegetables": "Fruits & Vegetables",
-          "fruits & vegetables": "Fruits & Vegetables",
-          "fruit & vegetables": "Fruits & Vegetables",
-          "fruit and vegetables": "Fruits & Vegetables"
+          "personal care": "Beauty & Personal Care Store",
+          personalcare: "Beauty & Personal Care Store",
+          "home and kitchen": "Home & Kitchen Store",
+          "home & kitchen": "Home & Kitchen Store",
+          "fruits and vegetables": "Fruit & Vegetable Store",
+          "fruits & vegetables": "Fruit & Vegetable Store",
+          "fruit & vegetables": "Fruit & Vegetable Store",
+          "fruit and vegetables": "Fruit & Vegetable Store",
+          grocery: "Grocery Store",
+          medical: "Pharmacy",
+          electronics: "Electronics Store",
+          stationery: "Stationery & Book Store",
+          "pet food": "Pet Store",
+          beverages: "Beverage Store",
+          meat: "Meat & Poultry Shop",
+          seafood: "Seafood Shop",
+          dairy: "Dairy Store"
         };
 
         const aliasMatch = legacyAliases[raw.toLowerCase()];
@@ -203,14 +212,14 @@ export function Profile() {
 
       const { data: categoriesData, error: categoriesError } =
         await supabase
-          .from("product_categories")
+          .from("vendor_business_categories")
           .select("id, name")
           .eq("status", "active")
           .order("display_order", { ascending: true });
 
       if (categoriesError) {
         console.error(
-          "Failed to load canonical product categories:",
+          "Failed to load canonical vendor business categories:",
           categoriesError
         );
       }

@@ -59,7 +59,7 @@ export interface ProductMatch {
   productId: string;
   confidence: number;
   matchType: 'Exact' | 'Fuzzy' | 'None';
-  matchMethod?: 'normalized_name' | 'known_alias' | 'barcode' | 'fuzzy_verified' | null;
+  matchMethod?: 'normalized_name' | 'known_alias' | 'barcode' | 'fuzzy_verified' | 'family_variant_verified' | 'family_variant_barcode' | null;
 }
 
 export interface CategoryMatch {
@@ -76,6 +76,7 @@ export interface ReviewItem extends ParsedProduct {
   status: 'New' | 'Match Found' | 'Needs Review';
   productMatch: ProductMatch | null;
   categoryMatch: CategoryMatch | null;
+  catalogueReviewReason?: string | null;
   unit?: string | null;
   sellingPrice?: number | null;
   invoiceRaw?: string | null;

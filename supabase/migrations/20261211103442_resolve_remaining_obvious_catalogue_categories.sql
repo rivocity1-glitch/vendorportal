@@ -1,0 +1,4 @@
+-- Production migration resolve_remaining_obvious_catalogue_categories was applied directly before the consolidated source migration was committed.
+-- Its final schema and data state is reproduced by:
+-- 20261211104000_catalogue_import_reconciliation_final_state.sql
+-- Intentionally a no-op so local and remote Supabase migration histories stay aligned.

@@ -76,6 +76,8 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         const { data, error: sbError } = await supabase
           .from("product_categories")
           .select("id, name")
+          .eq("status", "active")
+          .not("parent_id", "is", null)
           .order("name");
 
         if (sbError) throw sbError;
@@ -522,8 +524,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
 
   const handleImportSelected = async () => {
     const selectedItems = items.filter(item => item.selected && item.status !== "Needs Review");
-    const reviewItems = items.filter(item => item.status === "Needs Review");
-    if (selectedItems.length === 0 && reviewItems.length === 0) return;
+    if (selectedItems.length === 0) return;
 
     setIsLoading(true);
     setError(null);
@@ -558,6 +559,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         name: (item.catalogProductName || item.name)?.trim() || "",
         sourceName: (item.sourceName || item.name)?.trim() || "",
         createCatalogueProduct: item.status === "New",
+        catalogueReviewReason: item.catalogueReviewReason || null,
         // Preserve an exported catalogue ID; it is revalidated against the
         // edited brand, pack size, variant and packaging before import.
         catalogProductId: item.catalogProductId?.trim() || null,
@@ -602,8 +604,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
       // linked to an existing universal SKU, created as a genuinely new SKU,
       // or sent to the admin queue when a possible duplicate remains.
       const importPayloads: any[] = [];
-      const pendingCatalogueRequests: any[] = [];
-      let pendingReviewCount = 0;
+      let systemPendingCount = 0;
 
       for (const item of selectedItems) {
         const payload = toPayload(item);
@@ -649,8 +650,25 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
           } else {
             payload.name = payload.sourceName || payload.name;
             payload.catalogProductId = null;
-            payload.createCatalogueProduct = false;
-            pendingCatalogueRequests.push(payload);
+            const potentialCount = Number(decision?.potential_match_count || 0);
+            payload.catalogueReviewReason = !payload.brand
+              ? "Brand is missing; Rivo needs this field before it can create a reliable catalogue SKU."
+              : !(payload.packSize || payload.weight)
+                ? "Pack size is missing; Rivo needs this field before it can create a reliable catalogue SKU."
+                : payload.barcode
+                  ? "The supplied barcode conflicts with an existing catalogue identity; this row must not be auto-created."
+                  : potentialCount > 0
+                    ? `Rivo found ${potentialCount} similar catalogue candidate(s). A separate provisional SKU will be created and marked for automated catalogue reconciliation.`
+                    : "The product identity needs additional data before a catalogue SKU can be created.";
+
+            if (payload.brand && (payload.packSize || payload.weight) && !payload.barcode) {
+              payload.createCatalogueProduct = true;
+              payload.systemPendingCatalogue = true;
+              systemPendingCount++;
+              importPayloads.push(payload);
+            } else {
+              throw new Error(`Cannot import "${payload.sourceName}" automatically: ${payload.catalogueReviewReason}`);
+            }
             continue;
           }
         }
@@ -658,30 +676,14 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         importPayloads.push(payload);
       }
 
-      // Send ambiguous rows to the admin review queue. A clean "no candidate"
-      // result is not queued: it becomes a new shared catalogue product above.
-      for (const item of reviewItems) {
-        const payload = toPayload(item);
-        payload.name = payload.sourceName || payload.name;
-        payload.catalogProductId = null;
-        payload.createCatalogueProduct = false;
-        pendingCatalogueRequests.push(payload);
-      }
+      // Ambiguous but complete identities are imported as provisional shared SKUs.
+      // Their verification metadata remains pending for automated reconciliation;
+      // no vendor catalogue match request or Admin Review row is created.
 
-      if (pendingCatalogueRequests.length > 0) {
-        const { data, error } = await supabase.rpc("submit_vendor_catalogue_match_requests", {
-          p_requests: pendingCatalogueRequests
-        });
-        if (error) throw error;
-        const result = Array.isArray(data) ? data[0] : data;
-        pendingReviewCount = Number(result?.submitted || 0) + Number(result?.already_pending_or_approved || 0);
-      }
-
-      // The database transaction creates a shared master only for rows that
-      // were classified as new, and creates vendor listings linked to that ID.
+      // The database transaction creates or links the shared master and vendor listing.
       for (let offset = 0; offset < importPayloads.length; offset += 100) {
         const batch = importPayloads.slice(offset, offset + 100);
-        const { data, error: batchError } = await supabase.rpc("import_vendor_products_batch", {
+        const { data, error: batchError } = await supabase.rpc("import_vendor_products_batch_with_family", {
           p_products: batch
         });
         if (batchError) throw batchError;
@@ -702,7 +704,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         `- Added vendor listings: ${totals.added_vendor_listings}\n` +
         `- Updated vendor listings: ${totals.updated_vendor_listings}\n` +
         `- New shared catalogue products: ${totals.new_shared_catalogue_products}\n` +
-        `- Sent for admin review: ${pendingReviewCount}\n` +
+        `- Provisional catalogue SKUs queued for automated reconciliation: ${systemPendingCount}\n` +
         `- Kept inactive (missing selling price or stock): ${totals.inactive_vendor_listings}\n` +
         `- Failed: ${totals.failed}` +
         (errors.length ? `\n\nFirst error: ${errors[0].name || "Product"} — ${errors[0].error || "Unknown error"}` : "")
@@ -894,7 +896,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
           <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
 
             <p className="text-xs text-muted-foreground">
-              Existing products link to the shared catalogue. Clearly new products create one shared catalogue entry. Possible duplicates or incomplete identities are sent to Admin for review.
+              Existing products link to the shared catalogue. Clearly new products create one shared catalogue entry. Complete but ambiguous identities create a provisional SKU marked for automated reconciliation; rows missing brand/pack data or carrying a barcode conflict must be corrected before import.
             </p>
 
             <div className="flex gap-2">

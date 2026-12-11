@@ -5,66 +5,81 @@ import { ParsedProduct, CategoryMatch } from './types';
  * Strictly aligned with valid target database category names.
  */
 const CATEGORY_KEYWORDS: Record<string, string[]> = {
-  'Bakery': [
-    'cake', 'bread', 'pastry', 'biscuit', 'bun', 'cookie', 'croissant', 'toast', 'rusk', 
-    'muffin', 'pie', 'donut', 'pancake', 'tart', 'doughnut', 'baking', 'yeast', 'pav'
-  ],
-  'Dairy': [
-    'milk', 'cheese', 'butter', 'curd', 'paneer', 'yogurt', 'cream', 'ghee', 'dahi', 
-    'lassi', 'buttermilk', 'makhhan', 'amul', 'condensed milk', 'whey', 'khoya', 'mawa'
-  ],
-  'Electronics': [
-    'laptop', 'cable', 'charger', 'usb', 'display', 'monitor', 'led', 'battery', 'adapter', 'tv', 
-    'hdmi', 'wire', 'circuit', 'resistor', 'cpu', 'ram', 'ssd', 'hdd', 'mouse', 'keyboard', 'plug', 'socket'
-  ],
-  'Fashion': [
-    'shirt', 'tshirt', 'jeans', 'pants', 'socks', 'jacket', 'shoes', 'cotton', 'wear', 'clothing', 
-    'trousers', 'saree', 'kurti', 'dress', 'suit', 'innerwear', 'belt', 'scarf', 'denim', 'footwear'
-  ],
-  'Flowers': [
-    'rose', 'bouquet', 'flower', 'petal', 'marigold', 'lily', 'jasmine', 'orchid', 'sunflower', 
-    'tulip', 'garland', 'gajra', 'floral'
-  ],
-  'Fruits & Vegetables': [
-    'apple', 'banana', 'tomato', 'potato', 'onion', 'garlic', 'ginger', 'fruit', 'vegetable', 'veg', 
-    'mango', 'orange', 'lemon', 'chilli', 'chili', 'capsicum', 'spinach', 'coriander', 'mint', 'cabbage', 
-    'cauliflower', 'carrot', 'cucumber'
-  ],
-  'Grocery': [
-    'sugar', 'rice', 'oil', 'flour', 'salt', 'snack', 'water', 'beverage', 'tea', 'coffee', 'groceries', 
-    'food', 'general', 'spice', 'spices', 'pulses', 'dal', 'wheat', 'grain', 'soap', 'shampoo', 
-    'atta', 'maida', 'sooji', 'suji', 'besan', 'poha', 'masala', 'turmeric', 'mustard', 'cumin', 'hing', 
-    'pasta', 'noodles', 'sauce', 'ketchup', 'pickle', 'jam', 'chips', 'namkeen'
-  ],
-  'Hardware': [
-    'tool', 'screw', 'bolt', 'hammer', 'nail', 'drill', 'wrench', 'wire', 'pipe', 'nut', 
-    'plier', 'pvc', 'cement', 'paint', 'lock', 'hinge', 'bracket', 'adhesive', 'tape'
-  ],
-  'Home & Kitchen': [
-    'pan', 'pot', 'plate', 'spoon', 'knife', 'cooker', 'blender', 'towel', 'bedsheet', 'curtain', 
-    'fork', 'glass', 'container', 'mop', 'broom', 'bucket', 'container', 'bottle', 'kettle', 'juicer'
-  ],
-  'Medical': [
-    'tablet', 'capsule', 'syrup', 'injection', 'ointment', 'mg', 'ml', 'paracetamol', 'pharma', 
-    'vaccine', 'medicine', 'pharmaceuticals', 'sirup', 'lotion', 'cream', 'bandage', 'drop', 
-    'gel', 'suspension', 'tab', 'cap', 'inj', 'sachet', 'antiseptic', 'dettol', 'savlon', 'dextrose'
-  ],
-  'Mobile Shop': [
-    'phone', 'mobile', 'smartphone', 'sim', 'tempered', 'case', 'cover', 'earphone', 'headphone', 
-    'airpods', 'backcover', 'screen guard', 'powerbank', 'type-c'
-  ],
-  'Pet Supplies': [
-    'dog', 'cat', 'pet', 'food', 'kibble', 'leash', 'aquarium', 'bird', 'litter', 'collar', 
-    'pedigree', 'whiskas', 'treats'
-  ],
-  'Stationery': [
-    'paper', 'pen', 'marker', 'notebook', 'folder', 'stapler', 'ink', 'desk', 'tape', 'pencil', 'eraser', 
-    'register', 'diary', 'calculator', 'envelope', 'glue', 'scissors', 'binder', 'ruler'
-  ],
-  'Sweets': [
-    'ladoo', 'barfi', 'sweet', 'sweets', 'halwa', 'pedha', 'gulab', 'jamun', 'chocolates', 'candy', 
-    'rasgulla', 'kaju katli', 'son papdi', 'soan papdi', 'toffee', 'fudge'
-  ],
+  'Biscuits & Cookies': ['biscuit', 'cookie', 'parle g', 'britannia', 'rusk'],
+  'Bakery': ['bread', 'bun', 'pav', 'cake', 'pastry', 'croissant', 'muffin', 'toast', 'yeast'],
+  'Milk & Milk Drinks': ['milk', 'taaza', 'toned milk', 'full cream', 'skimmed milk', 'flavoured milk'],
+  'Curd & Yogurt': ['curd', 'dahi', 'yogurt', 'lassi', 'buttermilk'],
+  'Paneer & Tofu': ['paneer', 'tofu'],
+  'Butter & Ghee': ['butter', 'ghee', 'makhan', 'makhhan'],
+  'Cheese': ['cheese'],
+  'Dairy': ['dairy product', 'condensed milk', 'whey', 'khoya', 'mawa'],
+  'Skin Care': ['face wash', 'skin cream', 'moisturizer', 'sunscreen', 'serum'],
+  'Hair Care': ['shampoo', 'hair oil', 'conditioner', 'hair color'],
+  'Oral Care': ['toothpaste', 'toothbrush', 'mouthwash', 'dental floss'],
+  'Bath & Body Care': ['soap', 'body wash', 'body lotion', 'handwash'],
+  'Deodorants & Fragrances': ['deodorant', 'perfume', 'body spray', 'fragrance'],
+  'Makeup & Cosmetics': ['makeup', 'lipstick', 'foundation', 'mascara', 'nail polish'],
+  'Feminine Hygiene': ['sanitary pad', 'sanitary napkin', 'tampon', 'menstrual cup'],
+  'Chargers, Cables & Power Banks': ['charger', 'charging cable', 'usb cable', 'power bank', 'type c cable'],
+  'Audio & Speakers': ['earphone', 'headphone', 'speaker', 'bluetooth audio'],
+  'Large Home Appliances': ['refrigerator', 'washing machine', 'air conditioner', 'microwave oven'],
+  'Small Home Appliances': ['mixer grinder', 'blender', 'kettle', 'juicer', 'toaster'],
+  'Living Room Furniture': ['sofa', 'couch', 'coffee table', 'tv unit'],
+  'Bedroom Furniture': ['bed', 'wardrobe', 'dressing table'],
+  'Mattresses & Bedding': ['mattress', 'pillow', 'bedsheet', 'blanket'],
+  'Chips & Crisps': ['chips', 'crisps', 'wafers'],
+  'Namkeen & Savoury Snacks': ['namkeen', 'bhujia', 'sev', 'mixture', 'farsan'],
+  'Chocolates & Candies': ['chocolate', 'candy', 'toffee', 'confectionery'],
+  'Indian Sweets': ['ladoo', 'barfi', 'sweet', 'halwa', 'pedha', 'gulab jamun', 'rasgulla', 'kaju katli', 'son papdi'],
+  'Rice & Rice Products': ['rice', 'basmati', 'poha', 'murmura', 'puffed rice'],
+  'Atta, Flour & Sooji': ['atta', 'flour', 'maida', 'sooji', 'suji', 'besan', 'rava'],
+  'Dals, Pulses & Beans': ['dal', 'pulses', 'lentils', 'rajma', 'chana', 'beans'],
+  'Edible Oils & Ghee': ['edible oil', 'cooking oil', 'sunflower oil', 'groundnut oil', 'mustard oil', 'soyabean oil', 'rice bran oil', 'olive oil'],
+  'Spices & Masalas': ['spice', 'spices', 'masala', 'turmeric', 'mustard seeds', 'cumin', 'hing', 'chilli powder'],
+  'Salt, Sugar & Sweeteners': ['sugar', 'salt', 'jaggery', 'sweetener'],
+  'Dry Fruits, Nuts & Seeds': ['almond', 'cashew', 'pistachio', 'raisin', 'walnut', 'peanut', 'seeds'],
+  'Pickles, Chutneys & Condiments': ['pickle', 'chutney', 'ketchup', 'sauce', 'vinegar'],
+  'Instant Noodles & Pasta': ['pasta', 'noodles', 'vermicelli'],
+  'Breakfast & Cereals': ['oats', 'cornflakes', 'muesli', 'cereal', 'granola'],
+  'Grocery': ['groceries', 'food products', 'packaged staples', 'honey', 'jam'],
+  'Tea & Coffee': ['tea', 'coffee', 'instant coffee', 'green tea'],
+  'Soft Drinks & Soda': ['soft drink', 'cold drink', 'cola', 'soda', 'carbonated'],
+  'Packaged Water': ['water bottle', 'packaged water', 'mineral water'],
+  'Beverages': ['juice', 'beverage', 'energy drink', 'syrup', 'squash'],
+  'Fruits & Vegetables': ['apple', 'banana', 'tomato', 'potato', 'onion', 'garlic', 'ginger', 'fruit', 'vegetable', 'mango', 'orange', 'lemon', 'chilli', 'chili', 'capsicum', 'spinach', 'coriander', 'mint', 'cabbage', 'cauliflower', 'carrot', 'cucumber'],
+  'Personal Care': ['personal care', 'hygiene products'],
+  'Medical': ['tablet', 'capsule', 'syrup', 'injection', 'ointment', 'paracetamol', 'medicine', 'pharmaceutical', 'bandage', 'antiseptic', 'dettol', 'savlon', 'dextrose'],
+  'Electronics': ['electronics', 'electrical appliance', 'usb', 'display', 'monitor', 'battery', 'adapter', 'hdmi', 'wire', 'circuit', 'cpu', 'ram', 'ssd', 'hdd', 'mouse', 'keyboard', 'plug', 'socket'],
+  'Smartphones': ['phone', 'mobile', 'smartphone', 'sim'],
+  'Mobile Cases & Protection': ['tempered', 'case', 'cover', 'screen guard', 'backcover'],
+  'Fashion': ['shirt', 'tshirt', 'jeans', 'pants', 'socks', 'jacket', 'shoes', 'clothing', 'trousers', 'saree', 'kurti', 'dress', 'suit', 'innerwear', 'belt', 'scarf', 'denim', 'footwear'],
+  'Flowers & Plants': ['rose', 'bouquet', 'flower', 'petal', 'marigold', 'lily', 'jasmine', 'orchid', 'sunflower', 'tulip', 'garland', 'gajra', 'floral'],
+  'Tools & Hardware': ['tool', 'screw', 'bolt', 'hammer', 'nail', 'drill', 'wrench', 'pipe', 'nut', 'plier', 'pvc', 'cement', 'paint', 'lock', 'hinge', 'bracket', 'adhesive'],
+  'Home & Kitchen': ['home accessory', 'home organization', 'towel', 'curtain', 'glass', 'container', 'mop', 'broom', 'bucket'],
+  'Pet Food': ['dog food', 'cat food', 'pet food', 'kibble', 'pedigree', 'whiskas', 'pet treats'],
+  'Pet Grooming & Care': ['pet shampoo', 'pet grooming', 'pet brush'],
+  'Pet Toys & Accessories': ['pet toy', 'pet leash', 'pet collar', 'pet bed'],
+  'Chicken & Poultry': ['chicken', 'poultry', 'broiler'],
+  'Mutton & Lamb': ['mutton', 'lamb', 'goat meat'],
+  'Fresh Fish': ['fish', 'rohu', 'pomfret', 'surmai', 'salmon'],
+  'Prawns & Seafood': ['prawn', 'prawns', 'shrimp', 'crab', 'seafood'],
+  'Baby Food & Formula': ['baby food', 'infant formula', 'baby cereal', 'infant food'],
+  'Diapers & Wipes': ['diaper', 'diapers', 'baby wipes'],
+  'Laundry & Detergents': ['detergent', 'washing powder', 'fabric softener', 'laundry'],
+  'Dishwash & Kitchen Cleaners': ['dishwash', 'dish wash', 'dishwashing liquid'],
+  'Home & Surface Cleaners': ['floor cleaner', 'surface cleaner', 'phenyl', 'disinfectant'],
+  'Cookware & Bakeware': ['cookware', 'bakeware', 'frying pan', 'pressure cooker'],
+  'Kitchen Tools & Utensils': ['utensil', 'spoon', 'plate', 'knife', 'kitchen tool'],
+  'Computers & Laptops': ['laptop', 'desktop computer', 'computer'],
+  'Televisions': ['television', 'smart tv', 'led tv'],
+  'Books & Educational Material': ['book', 'textbook', 'novel', 'workbook'],
+  'Toys & Action Figures': ['toy', 'doll', 'action figure', 'lego'],
+  'Board & Card Games': ['board game', 'playing cards', 'chess', 'carrom'],
+  'Fitness & Exercise Equipment': ['dumbbell', 'treadmill', 'yoga mat', 'fitness equipment'],
+  'Sports Equipment': ['cricket bat', 'football', 'badminton', 'sports equipment'],
+  'Car & Bike Accessories': ['car accessory', 'bike accessory', 'helmet', 'motorcycle accessory'],
+  'Regional & Local Products': ['local specialty', 'regional product', 'handmade'],
+  'Stationery': ['paper', 'pen', 'marker', 'notebook', 'folder', 'stapler', 'ink', 'pencil', 'eraser', 'register', 'diary', 'calculator', 'envelope', 'glue', 'scissors', 'binder', 'ruler']
 };
 
 /**
@@ -155,7 +170,7 @@ function calculateScore(normalizedName: string, keywords: string[]): number {
  */
 export function matchCategory(product: ParsedProduct): CategoryMatch {
   const fallbackMatch: CategoryMatch = {
-    categoryName: 'Grocery',
+    categoryName: 'Other',
     confidence: 0,
   };
 
@@ -165,7 +180,7 @@ export function matchCategory(product: ParsedProduct): CategoryMatch {
 
   try {
     const normalizedName = normalizeText(product.name);
-    let bestCategory: string = 'Grocery';
+    let bestCategory: string = 'Other';
     let maxScore = 0;
 
     for (const [category, keywords] of Object.entries(CATEGORY_KEYWORDS)) {

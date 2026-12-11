@@ -178,6 +178,7 @@ export function Products({
         .from("product_categories")
         .select("id, name")
         .eq("status", "active")
+        .not("parent_id", "is", null)
         .order("display_order", { ascending: true });
 
       if (catErr) {

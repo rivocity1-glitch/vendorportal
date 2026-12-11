@@ -39,13 +39,24 @@ function resolveCategoryId(product: ParsedProduct, categories: { id: string; nam
 
     const aliases: Record<string, string[]> = {
       pharmacy: ['medical'],
-      'pet store': ['pet supplies'],
-      'general store': ['home and kitchen', 'grocery'],
+      'pet store': ['pet food'],
+      'pet supplies': ['pet food'],
+      'general store': ['grocery'],
+      'grocery store': ['grocery'],
+      'supermarket': ['grocery'],
+      'convenience store': ['grocery'],
+      'fruit vegetable store': ['fruits and vegetables'],
+      'dairy store': ['dairy'],
+      'bakery store': ['bakery'],
+      'beverage store': ['beverages'],
       'beauty cosmetics': ['personal care'],
-      hardware: ['hardware'],
+      hardware: ['tools and hardware'],
+      'hardware store': ['tools and hardware'],
       stationery: ['stationery'],
       electronics: ['electronics'],
       fashion: ['fashion'],
+      'fashion store': ['fashion'],
+      'mobile shop': ['smartphones'],
       grocery: ['grocery']
     };
 
@@ -132,7 +143,9 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
   // master product rows or image URLs, and no Edge Function/API key is needed.
   const { data: categories, error: categoriesError } = await supabase
     .from('product_categories')
-    .select('id,name');
+    .select('id,name')
+    .eq('status', 'active')
+    .not('parent_id', 'is', null);
   if (categoriesError) {
     throw new Error(`Could not load product categories: ${categoriesError.message}`);
   }
@@ -141,13 +154,15 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
     productId: string;
     confidence: number;
     matchType: 'Exact' | 'Fuzzy' | 'None';
-    matchMethod?: 'normalized_name' | 'known_alias' | 'barcode' | 'fuzzy_verified' | null;
+    matchMethod?: 'normalized_name' | 'known_alias' | 'barcode' | 'fuzzy_verified' | 'family_variant_verified' | 'family_variant_barcode' | null;
     decision: 'match' | 'new' | 'review';
+    reviewReason?: string | null;
+    potentialMatchCount?: number;
   }>();
 
-  // The database makes the authoritative three-way decision:
-  // match an existing SKU, create a genuinely new SKU, or hold a possible
-  // duplicate for admin review. The browser never guesses "new" from no match.
+  // The database makes the authoritative identity decision. Complete but ambiguous identities
+  // become provisional catalogue SKUs with pending verification; incomplete or barcode-conflict
+  // rows remain in the vendor's import preview and are never sent to an admin queue.
   for (let offset = 0; offset < parsedProducts.length; offset += 50) {
     const chunk = parsedProducts.slice(offset, offset + 50);
     const namedChunk = chunk
@@ -200,18 +215,30 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
       const productId = classified?.universal_product_id
         ? String(classified.universal_product_id)
         : '';
-      const decision = productId ? 'match' : (classified?.decision === 'new' ? 'new' : 'review');
+      const hasCompleteIdentity = Boolean(product.brand?.trim() && (product.packSize || product.weight)?.trim() && !product.barcode?.trim());
+      const decision = productId ? 'match' : (classified?.decision === 'new' || (classified?.decision === 'review' && hasCompleteIdentity) ? 'new' : 'review');
       const method = classified?.match_method;
       const matchMethod = method === 'barcode' || method === 'known_alias'
         || method === 'normalized_name' || method === 'fuzzy_verified'
+        || method === 'family_variant_verified' || method === 'family_variant_barcode'
         ? method : null;
+      const potentialMatchCount = Number(classified?.potential_match_count || 0);
+      const reviewReason = classified?.decision !== 'review' ? null
+        : !product.brand ? 'Brand is missing; Rivo cannot safely identify the manufacturer.'
+        : !(product.packSize || product.weight) ? 'Pack size is missing; Rivo cannot verify the exact sellable SKU.'
+        : product.barcode ? 'The supplied barcode did not resolve to one unique compatible master product.'
+        : potentialMatchCount > 0
+          ? `Rivo found ${potentialMatchCount} similar catalogue candidate(s) with the same brand and pack size, but no unique product/variant match.`
+          : 'The product identity is incomplete or does not meet the safe auto-match rules. Add a barcode or clearer variant/packaging details.';
 
       engineMatches.set(offset + localIndex, {
         productId,
         decision,
         confidence: productId ? (matchMethod === 'fuzzy_verified' ? 92 : 100) : 0,
         matchType: productId ? (matchMethod === 'fuzzy_verified' ? 'Fuzzy' : 'Exact') : 'None',
-        matchMethod
+        matchMethod,
+        reviewReason,
+        potentialMatchCount
       });
     }));
   }
@@ -245,7 +272,7 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
   for (let i = 0; i < parsedProducts.length; i++) {
     const product = parsedProducts[i];
     const categoryMatch = matchCategory(product);
-    const productMatch = engineMatches.get(i) || { productId: '', confidence: 0, matchType: 'None' as const, decision: 'review' as const };
+    const productMatch = engineMatches.get(i) || { productId: '', confidence: 0, matchType: 'None' as const, decision: 'review' as const, reviewReason: 'No catalogue matching decision was returned.' };
 
     // For CSVs, the explicit Vendor Category always wins over name-based guessing.
     const finalCategory = resolveCategoryId(product, categories, categoryMatch.categoryName);
@@ -324,6 +351,7 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
       status,
       // Preserve the SQL resolver's exact-match reason for audit/debugging.
       productMatch: productMatch.decision === 'match' ? productMatch : null,
+      catalogueReviewReason: productMatch.reviewReason || null,
       categoryMatch: categoryMatch.confidence > 0 ? categoryMatch : null
     };
 
