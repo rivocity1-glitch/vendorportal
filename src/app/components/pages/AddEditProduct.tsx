@@ -16,6 +16,7 @@ interface StoreCategory {
   name: string;
   status?: string;
   display_order?: number;
+  requires_drug_license?: boolean;
 }
 
 interface Props {
@@ -98,6 +99,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
   const [masterResults, setMasterResults] = useState<any[]>([]);
   const [selectedMaster, setSelectedMaster] = useState<any | null>(null);
   const [masterSearching, setMasterSearching] = useState(false);
+  const [productVariant, setProductVariant] = useState("");
   const [packagingType, setPackagingType] = useState("");
   const [autoMasterMatch, setAutoMasterMatch] = useState<any | null>(null);
   const [autoMasterStatus, setAutoMasterStatus] = useState<"idle" | "searching" | "exact" | "review" | "unmatched">("idle");
@@ -114,7 +116,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
       }
       const { data, error } = await supabase
         .from("universal_products")
-        .select("id,name,brand,manufacturer,barcode,weight,unit,pack_size,product_variant,image_url")
+        .select("id,name,brand,manufacturer,barcode,weight,unit,pack_size,product_variant,packaging_type,image_url")
         .eq("id", masterId)
         .maybeSingle();
       if (!cancelled && !error && data) {
@@ -168,7 +170,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
       try {
         const { data, error } = await supabase
           .from("universal_products")
-          .select("id,name,brand,manufacturer,barcode,weight,unit,pack_size,product_variant,image_url")
+          .select("id,name,brand,manufacturer,barcode,weight,unit,pack_size,product_variant,packaging_type,image_url")
           .or(`name.ilike.%${query}%,brand.ilike.%${query}%,barcode.eq.${query}`)
           .limit(12);
         if (error) throw error;
@@ -190,7 +192,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
     const name = form.name.trim();
     const brand = form.brand.trim();
     const packSize = form.weightValue.trim() ? `${form.weightValue.trim()} ${form.weightUnit}` : "";
-    if (name.length < 3 || !brand || !packSize || !packagingType.trim()) {
+    if (name.length < 3 || !brand || !packSize) {
       setAutoMasterMatch(null);
       setAutoMasterStatus("idle");
       return;
@@ -200,6 +202,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
       const { data, error } = await supabase.functions.invoke("match-vendor-master-product", {
         body: {
           name, brand, pack_size: packSize, unit: form.weightUnit,
+          product_variant: productVariant.trim(),
           packaging_type: packagingType.trim(), barcode: form.barcode.trim()
         }
       });
@@ -211,9 +214,12 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
       }
       setAutoMasterMatch(data);
       setAutoMasterStatus(data.status || "unmatched");
+      if (data.status === "exact" && data.match?.id) {
+        setSelectedMaster(data.match);
+      }
     }, 450);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [form.name, form.brand, form.weightValue, form.weightUnit, form.barcode, packagingType]);
+  }, [form.name, form.brand, form.weightValue, form.weightUnit, form.barcode, productVariant, packagingType]);
 
   // Hydrate the form whenever the selected product changes, including Previous/Next navigation.
   useEffect(() => {
@@ -225,6 +231,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
         setImageFiles([]);
         setImageFile(null);
         setExistingImageUrls([]);
+        setProductVariant("");
         setPackagingType("");
         return;
       }
@@ -273,7 +280,8 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
         loose_step_quantity: product.loose_step_quantity == null ? "100" : String(product.loose_step_quantity), loose_unit: String(product.loose_unit || "Pcs")
       });
       setExistingImageUrls(imageUrls);
-      setPackagingType(String(product.packaging_type || product.product_variant || ""));
+      setProductVariant(String(product.product_variant || ""));
+      setPackagingType(String(product.packaging_type || ""));
       setImageUrl(imageUrls[0] || "");
       setImageFiles([]);
       setImageFile(null);
@@ -288,8 +296,9 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
       try {
         const { data, error } = await supabase
           .from("product_categories")
-          .select("id, name, status, display_order")
+          .select("id, name, status, display_order, requires_drug_license")
           .eq("status", "active")
+          .not("parent_id", "is", null)
           .order("display_order", { ascending: true })
           .order("name", { ascending: true });
         if (error) {
@@ -307,6 +316,9 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
 
   const handleField = (key: string, value: string) => {
     setForm(current => ({ ...current, [key]: value }));
+    if (["name", "brand", "barcode", "weightValue", "weightUnit"].includes(key)) {
+      setSelectedMaster(null);
+    }
   };
 
   const validateAndSetImages = (files: File[]) => {
@@ -396,9 +408,8 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
       return;
     }
 
-    const selectedCategoryName = selectedCategory.name.trim();
-    if (selectedCategoryName === "Medical" && (!form.batch_number.trim() || !form.expiry_date.trim())) {
-      alert("Batch Number and Expiry Date are strictly required for products under the Medical category.");
+    if (selectedCategory.requires_drug_license && (!form.batch_number.trim() || !form.expiry_date.trim())) {
+      alert("Batch Number and Expiry Date are required for this regulated product category.");
       return;
     }
 
@@ -415,25 +426,6 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
       if (vendorErr || !vendor) throw new Error("Vendor profile missing.");
 
       const editingId = product?.id;
-      if (!editingId) {
-        const { data: existingProd, error: checkErr } = await supabase
-          .from("products").select("id").eq("vendor_id", vendor.id).ilike("name", form.name.trim()).maybeSingle();
-        if (checkErr) throw checkErr;
-        if (existingProd) {
-          alert("Product already exists. Please edit the existing product.");
-          setIsSubmitting(false);
-          return;
-        }
-      } else {
-        const { data: conflictingProd, error: checkErr } = await supabase
-          .from("products").select("id").eq("vendor_id", vendor.id).ilike("name", form.name.trim()).neq("id", editingId).maybeSingle();
-        if (checkErr) throw checkErr;
-        if (conflictingProd) {
-          alert("Product already exists. Please edit the existing product.");
-          setIsSubmitting(false);
-          return;
-        }
-      }
 
       // Keep the current vendor gallery intact when editing. A selected external
       // image is represented as a one-image vendor gallery; uploaded files are
@@ -461,7 +453,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
       const productPayload = {
         name: form.name.trim(),
         pack_size: finalWeightString,
-        product_variant: packagingType.trim() || null,
+        product_variant: productVariant.trim() || null,
         packaging_type: packagingType.trim() || null,
         brand: form.brand.trim() || null,
         category_id: selectedCategory.id,
@@ -475,6 +467,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
         batch_number: form.batch_number || null,
         expiry_date: form.expiry_date || null,
         weight: finalWeightString,
+        unit: form.weightUnit || null,
         description: form.description || null,
         stock: parseInt(form.stock) || 0,
         image_url: finalImageUrl || null,
@@ -494,36 +487,78 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
         const { error } = await supabase.from("products").update(productPayload).eq("id", editingId);
         if (error) {
           if (error.code === "23505") {
-            alert("Product already exists. Please edit the existing product.");
+            alert("A product with this exact SKU identity, barcode, or vendor SKU already exists.");
             setIsSubmitting(false);
             return;
           }
           throw error;
         }
         savedProductId = editingId;
-      } else {
-        const { data: insertedProduct, error } = await supabase.from("products").insert([productPayload]).select("id").single();
-        if (error) {
-          if (error.code === "23505") {
-            alert("Product already exists. Please edit the existing product.");
-            setIsSubmitting(false);
-            return;
-          }
-          throw error;
-        }
-        if (!insertedProduct?.id) throw new Error("Product was created but its ID could not be retrieved.");
-        savedProductId = insertedProduct.id;
-      }
 
-      // Only link when the vendor explicitly selects a catalogue SKU.
-      // Fuzzy/automatic suggestions must never silently choose a product variant.
-      if (selectedMaster?.id) {
-        const { data: linkedVariantId, error: linkError } = await supabase.rpc("link_vendor_product_to_master", {
-          p_product_id: savedProductId,
-          p_universal_product_id: selectedMaster.id
+        if (selectedMaster?.id && selectedMaster.id !== product?.universal_product_id) {
+          const { data: linkedVariantId, error: linkError } = await supabase.rpc("link_vendor_product_to_master", {
+            p_product_id: savedProductId,
+            p_universal_product_id: selectedMaster.id
+          });
+          if (linkError) throw new Error(`Product saved, but shared catalogue variant linking failed: ${linkError.message}`);
+          if (!linkedVariantId) throw new Error("Product saved, but no shared catalogue variant was linked.");
+        }
+      } else {
+        if (!selectedMaster?.id && (!form.brand.trim() || !finalWeightString)) {
+          throw new Error("Enter the product brand and pack size/unit so Rivo can safely match it or create a new shared catalogue SKU.");
+        }
+
+        const importPayload = {
+          name: form.name.trim(),
+          sourceName: form.name.trim(),
+          createCatalogueProduct: !selectedMaster?.id,
+          catalogProductId: selectedMaster?.id || null,
+          brand: form.brand.trim() || null,
+          description: form.description.trim() || null,
+          categoryId: selectedCategory.id,
+          sellingPrice: parseFloat(form.price),
+          costPrice: parseFloat(form.cost_price),
+          purchaseRate: parseFloat(form.cost_price),
+          mrp: parseFloat(form.mrp),
+          stock: parseInt(form.stock) || 0,
+          imageUrl: null,
+          barcode: form.barcode.trim() || null,
+          sku: form.sku.trim() || null,
+          manufacturer: selectedMaster?.manufacturer || null,
+          weight: finalWeightString,
+          unit: form.weightUnit || null,
+          productVariant: productVariant.trim() || null,
+          packagingType: packagingType.trim() || null,
+          packSize: finalWeightString,
+          batch: form.batch_number || null,
+          expiry: form.expiry_date || null,
+          gstRate: numericGst,
+          gstSlab: `${numericGst}%`,
+          ptr: form.ptr.trim() === "" ? null : parseFloat(form.ptr),
+          lowStockThreshold: 5
+        };
+
+        const { data, error } = await supabase.rpc("import_vendor_product", {
+          p_product: importPayload
         });
-        if (linkError) throw new Error(`Product saved, but shared catalogue variant linking failed: ${linkError.message}`);
-        if (!linkedVariantId) throw new Error("Product saved, but no shared catalogue variant was linked.");
+        if (error) throw error;
+        const importResult = Array.isArray(data) ? data[0] : data;
+        if (!importResult?.product_id) {
+          throw new Error("The catalogue import did not return a vendor listing ID.");
+        }
+        savedProductId = String(importResult.product_id);
+
+        // The RPC creates or matches the shared catalogue SKU and links the
+        // vendor listing. Save the remaining vendor-only settings afterwards.
+        const vendorDetails = { ...productPayload };
+        if (!finalImageUrl) delete (vendorDetails as any).image_url;
+        const { error: detailsError } = await supabase
+          .from("products")
+          .update(vendorDetails)
+          .eq("id", savedProductId);
+        if (detailsError) {
+          throw new Error(`The product was linked to the shared catalogue, but vendor details could not be saved: ${detailsError.message}`);
+        }
       }
 
       let uploadedVendorImageUrls: string[] = [];
@@ -620,7 +655,8 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
                         const aliases: Record<string, string> = { g: "Gm", gm: "Gm", kg: "Kg", ml: "Ml", l: "Ltr", ltr: "Ltr", pcs: "Pcs", bottle: "Bottle", pack: "Pack", unit: "Unit", set: "Set", dozen: "Dozen" };
                         setForm(current => ({ ...current, weightValue: packMatch[1], weightUnit: aliases[(packMatch[2] || "").toLowerCase()] || current.weightUnit }));
                       }
-                      setPackagingType(item.packaging_type || item.product_variant || "");
+                      setProductVariant(item.product_variant || "");
+                      setPackagingType(item.packaging_type || "");
                       setMasterResults([]);
                     }} className="w-full text-left p-2.5 hover:bg-muted/60">
                       <span className="block text-xs font-medium text-foreground">{item.name}</span>
@@ -636,15 +672,19 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
               <input type="text" placeholder="e.g., Tata, Amul, Everest" value={form.brand} onChange={e => handleField("brand", e.target.value)} className="w-full h-10 px-3 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-[#10B981]" />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-muted-foreground mb-1 uppercase tracking-wider">Packaging type *</label>
-              <input type="text" placeholder="e.g. Pouch, Bottle, Jar, Box" value={packagingType} onChange={e => setPackagingType(e.target.value)} className="w-full h-10 px-3 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-[#10B981]" />
+              <label className="block text-xs font-semibold text-muted-foreground mb-1 uppercase tracking-wider">Product variant (optional)</label>
+              <input type="text" placeholder="e.g. Toned, Full Cream, Mango, Zero Sugar, 128 GB" value={productVariant} onChange={e => { setProductVariant(e.target.value); setSelectedMaster(null); }} className="w-full h-10 px-3 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-[#10B981]" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-muted-foreground mb-1 uppercase tracking-wider">Packaging type (optional)</label>
+              <input type="text" placeholder="e.g. Pouch, Bottle, Jar, Box, Tube" value={packagingType} onChange={e => { setPackagingType(e.target.value); setSelectedMaster(null); }} className="w-full h-10 px-3 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-[#10B981]" />
             </div>
             {autoMasterStatus !== "idle" && (
               <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-xs">
                 {autoMasterStatus === "searching" ? "Checking Rivo master catalogue…" : autoMasterStatus === "exact" ? (
                   <div className="flex items-center gap-3">
                     {autoMasterMatch?.match?.image_url ? <img src={autoMasterMatch.match.image_url} alt="" className="w-14 h-14 object-contain rounded bg-white" /> : null}
-                    <div><p className="font-semibold text-emerald-800">Exact catalogue match found</p><p className="text-slate-700">{autoMasterMatch?.match?.name} · {autoMasterMatch?.match?.pack_size} · {autoMasterMatch?.match?.packaging_type}</p><p className="text-emerald-700">{autoMasterMatch?.match?.image_url ? "Shared catalogue image will be used." : "Matched, but no master image is available yet."}</p></div>
+                    <div><p className="font-semibold text-emerald-800">Exact catalogue match found</p><p className="text-slate-700">{autoMasterMatch?.match?.name} · {autoMasterMatch?.match?.pack_size} · {[autoMasterMatch?.match?.product_variant, autoMasterMatch?.match?.packaging_type].filter(Boolean).join(" · ")}</p><p className="text-emerald-700">{autoMasterMatch?.match?.image_url ? "Shared catalogue image will be used." : "Matched, but no master image is available yet."}</p></div>
                   </div>
                 ) : <p className="text-amber-800">{autoMasterMatch?.reason || "No exact master product match. Select a master product manually or continue without a match."}</p>}
               </div>
