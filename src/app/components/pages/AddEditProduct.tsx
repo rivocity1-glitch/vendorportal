@@ -214,7 +214,27 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
       setAutoMasterMatch(data);
       setAutoMasterStatus(data.status || "unmatched");
       if (data.status === "exact" && data.match?.id) {
-        setSelectedMaster(data.match);
+        const master = data.match;
+        setSelectedMaster(master);
+        const pack = String(master.pack_size || master.weight || "").trim();
+        const packMatch = pack.match(/^([0-9]+(?:\.[0-9]+)?)\s*(kg|g|gm|ml|ltr|l|pcs|bottle|pack|unit|set|dozen)?$/i);
+        const aliases: Record<string, string> = { g: "Gm", gm: "Gm", kg: "Kg", ml: "Ml", l: "Ltr", ltr: "Ltr", pcs: "Pcs", bottle: "Bottle", pack: "Pack", unit: "Unit", set: "Set", dozen: "Dozen" };
+        const masterUnit = String(master.unit || "").trim().toLowerCase();
+        const normalizedMasterUnit = aliases[masterUnit] || "";
+        setForm(current => ({
+          ...current,
+          name: master.name || current.name,
+          brand: master.brand || current.brand,
+          barcode: master.barcode || current.barcode,
+          category_id: master.category_id || current.category_id,
+          description: master.description || current.description,
+          ...(packMatch ? {
+            weightValue: packMatch[1],
+            weightUnit: aliases[(packMatch[2] || "").toLowerCase()] || normalizedMasterUnit || current.weightUnit
+          } : normalizedMasterUnit ? { weightUnit: normalizedMasterUnit } : {})
+        }));
+        setProductVariant(master.product_variant || "");
+        setPackagingType(master.packaging_type || "");
       }
     }, 450);
     return () => { cancelled = true; window.clearTimeout(timer); };
@@ -648,20 +668,23 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
                   {masterResults.map(item => (
                     <button key={item.id} type="button" onClick={() => {
                       setSelectedMaster(item);
+                      const pack = String(item.pack_size || item.weight || "").trim();
+                      const packMatch = pack.match(/^([0-9]+(?:\.[0-9]+)?)\s*(kg|g|gm|ml|ltr|l|pcs|bottle|pack|unit|set|dozen)?$/i);
+                      const aliases: Record<string, string> = { g: "Gm", gm: "Gm", kg: "Kg", ml: "Ml", l: "Ltr", ltr: "Ltr", pcs: "Pcs", bottle: "Bottle", pack: "Pack", unit: "Unit", set: "Set", dozen: "Dozen" };
+                      const masterUnit = String(item.unit || "").trim().toLowerCase();
+                      const normalizedMasterUnit = aliases[masterUnit] || "";
                       setForm(current => ({
                         ...current,
                         name: item.name || current.name,
                         brand: item.brand || current.brand,
                         barcode: item.barcode || current.barcode,
                         category_id: item.category_id || current.category_id,
-                        description: item.description || current.description
+                        description: item.description || current.description,
+                        ...(packMatch ? {
+                          weightValue: packMatch[1],
+                          weightUnit: aliases[(packMatch[2] || "").toLowerCase()] || normalizedMasterUnit || current.weightUnit
+                        } : normalizedMasterUnit ? { weightUnit: normalizedMasterUnit } : {})
                       }));
-                      const pack = String(item.pack_size || item.weight || "").trim();
-                      const packMatch = pack.match(/^([0-9]+(?:\\.[0-9]+)?)\\s*(kg|g|gm|ml|ltr|l|pcs|bottle|pack|unit|set|dozen)?$/i);
-                      if (packMatch) {
-                        const aliases: Record<string, string> = { g: "Gm", gm: "Gm", kg: "Kg", ml: "Ml", l: "Ltr", ltr: "Ltr", pcs: "Pcs", bottle: "Bottle", pack: "Pack", unit: "Unit", set: "Set", dozen: "Dozen" };
-                        setForm(current => ({ ...current, weightValue: packMatch[1], weightUnit: aliases[(packMatch[2] || "").toLowerCase()] || current.weightUnit }));
-                      }
                       setProductVariant(item.product_variant || "");
                       setPackagingType(item.packaging_type || "");
                       setMasterResults([]);
