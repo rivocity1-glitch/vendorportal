@@ -168,11 +168,10 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
       }
       setMasterSearching(true);
       try {
-        const { data, error } = await supabase
-          .from("universal_products")
-          .select("id,name,brand,manufacturer,barcode,weight,unit,pack_size,product_variant,packaging_type,image_url")
-          .or(`name.ilike.%${query}%,brand.ilike.%${query}%,barcode.eq.${query}`)
-          .limit(12);
+        const { data, error } = await supabase.rpc("search_vendor_master_catalogue", {
+          p_query: query,
+          p_limit: 12
+        });
         if (error) throw error;
         if (!cancelled) setMasterResults(data || []);
       } catch (err) {
@@ -653,7 +652,9 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
                         ...current,
                         name: item.name || current.name,
                         brand: item.brand || current.brand,
-                        barcode: item.barcode || current.barcode
+                        barcode: item.barcode || current.barcode,
+                        category_id: item.category_id || current.category_id,
+                        description: item.description || current.description
                       }));
                       const pack = String(item.pack_size || item.weight || "").trim();
                       const packMatch = pack.match(/^([0-9]+(?:\\.[0-9]+)?)\\s*(kg|g|gm|ml|ltr|l|pcs|bottle|pack|unit|set|dozen)?$/i);
@@ -665,13 +666,28 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
                       setPackagingType(item.packaging_type || "");
                       setMasterResults([]);
                     }} className="w-full text-left p-2.5 hover:bg-muted/60">
-                      <span className="block text-xs font-medium text-foreground">{item.name}</span>
-                      <span className="block text-[10px] text-muted-foreground">{[item.brand, item.weight || item.pack_size, item.unit, item.packaging_type || item.product_variant].filter(Boolean).join(" • ")}</span>
+                      <span className="flex items-center gap-2">
+                        {item.image_url ? <img src={item.image_url} alt="" className="w-9 h-9 rounded border border-border bg-white object-contain shrink-0" /> : null}
+                        <span className="min-w-0">
+                          <span className="block text-xs font-medium text-foreground">{item.name}</span>
+                          <span className="block text-[10px] text-muted-foreground">{[item.brand, item.weight || item.pack_size, item.unit, item.product_variant, item.packaging_type].filter(Boolean).join(" • ")}</span>
+                          {item.matched_alias && <span className="block text-[10px] text-emerald-700">Matched alias: {item.matched_alias}</span>}
+                        </span>
+                      </span>
                     </button>
                   ))}
                 </div>
               )}
-              {selectedMaster && <p className="mt-1 text-[10px] text-emerald-700">Linked to shared catalogue: {selectedMaster.name}</p>}
+              {selectedMaster && (
+                <div className="mt-2 flex items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50/60 p-2">
+                  {selectedMaster.image_url && <img src={selectedMaster.image_url} alt="" className="h-14 w-14 rounded bg-white object-contain" />}
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-semibold text-emerald-800">Shared catalogue product selected</p>
+                    <p className="text-xs text-foreground">{selectedMaster.name}</p>
+                    <p className="text-[10px] text-muted-foreground">{[selectedMaster.brand, selectedMaster.weight || selectedMaster.pack_size, selectedMaster.unit].filter(Boolean).join(" • ")}</p>
+                  </div>
+                </div>
+              )}
             </div>
             <div>
               <label className="block text-xs font-semibold text-muted-foreground mb-1 uppercase tracking-wider">Brand (optional)</label>
