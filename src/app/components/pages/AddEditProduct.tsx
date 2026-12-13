@@ -504,6 +504,12 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
           if (!linkedVariantId) throw new Error("Product saved, but no shared catalogue variant was linked.");
         }
       } else {
+        if (!selectedMaster?.id && autoMasterStatus === "searching") {
+          throw new Error("Wait for the catalogue identity check to finish before saving this product.");
+        }
+        if (!selectedMaster?.id && autoMasterStatus === "review") {
+          throw new Error("Similar catalogue products were found. Select the exact SKU or complete its variant and packaging details before creating a new one.");
+        }
         if (!selectedMaster?.id && (!form.brand.trim() || !finalWeightString)) {
           throw new Error("Enter the product brand and pack size/unit so Rivo can safely match it or create a new shared catalogue SKU.");
         }
