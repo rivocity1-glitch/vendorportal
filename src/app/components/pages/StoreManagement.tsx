@@ -322,7 +322,7 @@ export default function StoreManagement() {
       setCategoriesLoading(true);
 
       const { data, error } = await supabase
-        .from('product_categories')
+        .from('vendor_business_categories')
         .select('id, name, status')
         .eq('status', 'active');
 
@@ -474,9 +474,9 @@ export default function StoreManagement() {
 
         setVendorId(currentId);
 
-        if (vendorRes.data.category_id) {
+        if (vendorRes.data.business_category_id) {
           setPrimaryCategoryId(
-            vendorRes.data.category_id
+            vendorRes.data.business_category_id
           );
         }
 
@@ -1148,7 +1148,7 @@ export default function StoreManagement() {
       await supabase
         .from('vendors')
         .update({
-          category_id:
+          business_category_id:
             primaryCategoryId
         })
         .eq('id', vendorId);

@@ -242,7 +242,7 @@ export function Register({ onNavigateToLogin }: RegisterProps) {
     setCategoriesLoading(true);
 
     const { data, error: categoryError } = await supabase
-      .from("product_categories")
+      .from("vendor_business_categories")
       .select("id,name,requires_drug_license")
       .eq("status", "active")
       .order("display_order", { ascending: true });
@@ -777,7 +777,7 @@ export function Register({ onNavigateToLogin }: RegisterProps) {
           phone: cleanPhone,
           shop_code: shopCode,
           status: "pending",
-          category_id: category,
+          business_category_id: category,
         })
         .select("id,shop_code")
         .single();
@@ -797,7 +797,7 @@ export function Register({ onNavigateToLogin }: RegisterProps) {
         .from("vendor_profiles")
         .insert({
           vendor_id: vendorData.id,
-          categories: [category],
+          categories: [selectedCategoryObj?.name || category],
           address_line1: addressLine1.trim(),
           address_line2: addressLine2.trim() || null,
           city: city.trim(),
