@@ -60,5 +60,5 @@ as $
   limit greatest(1,least(coalesce(p_limit,12),25));
 $;
 
-revoke all on function public.search_vendor_master_catalogue(text, integer) from public;
+revoke all on function public.search_vendor_master_catalogue(text, integer) from public, anon;
 grant execute on function public.search_vendor_master_catalogue(text, integer) to authenticated;
