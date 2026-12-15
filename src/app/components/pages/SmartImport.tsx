@@ -932,9 +932,9 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
             <div
               ref={topScrollRef}
               onScroll={handleTopScroll}
-              className="overflow-x-auto overflow-y-hidden border-b border-border bg-muted/20"
+              className="smart-import-horizontal-scrollbar overflow-x-auto overflow-y-hidden border-b border-border bg-muted/30"
               style={{
-                height: "14px"
+                height: "16px"
               }}
             >
               <div
@@ -948,7 +948,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
             <div
               ref={bottomScrollRef}
               onScroll={handleBottomScroll}
-              className="overflow-x-auto w-full relative"
+              className="smart-import-horizontal-scrollbar overflow-x-auto w-full relative"
             >
               <table className="w-full whitespace-nowrap border-collapse">
 
