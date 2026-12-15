@@ -120,10 +120,17 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
 
     const reconstructedRows: StructuredRow[] = reconstructInvoiceTable(fullText);
     if (reconstructedRows.length > 0) {
-      const normalizedRows = ['productName | hsn | quantity | unit | purchasePrice | mrp'];
+      const normalizedRows = ['productName | hsn | quantity | unit | purchasePrice | mrp | batch | expiry | manufacturingDate | gst | ptr | pts | netRate | cgst | sgst | igst | barcode | sku | manufacturer | brand'];
       for (const rowObj of reconstructedRows) {
         const normObj = normalizeInvoiceRow(rowObj);
-        normalizedRows.push(`${normObj.productName || ''} | ${normObj.hsn || ''} | ${normObj.quantity || ''} | ${normObj.unit || ''} | ${normObj.purchasePrice || ''} | ${normObj.mrp || ''}`);
+        normalizedRows.push([
+          normObj.productName, normObj.hsn, normObj.quantity, normObj.unit,
+          normObj.purchasePrice, normObj.mrp, normObj.batch, normObj.expiry,
+          normObj.manufacturingDate || normObj.mfgDate, normObj.gst,
+          normObj.ptr, normObj.pts, normObj.netRate, normObj.cgst,
+          normObj.sgst, normObj.igst, normObj.barcode, normObj.sku,
+          normObj.manufacturer, normObj.brand
+        ].map(value => value ?? '').join(' | '));
       }
       parsedProducts = parseInvoiceLines(normalizedRows);
     } else {
