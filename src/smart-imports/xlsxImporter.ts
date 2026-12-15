@@ -169,7 +169,7 @@ export async function parseXlsxFile(file: File) {
   const maxColumns = Math.max(...rows.map(row => row.length));
   const csvRows = rows.map((row, rowIndex) => {
     const values = Array.from({ length: maxColumns }, (_, index) => row[index] ?? '');
-    if (rowIndex > 0) {
+    if (rowIndex > headerIndex) {
       for (const index of dateColumnIndexes) {
         const value = values[index];
         if (value && /^\d+(?:\.\d+)?$/.test(value)) {
