@@ -174,20 +174,26 @@
     line-height: 1.5;
   }
 
-  /* Hide scrollbars by default */
+  /* Keep scrollbars visible and discoverable, especially on wide data tables. */
   ::-webkit-scrollbar {
-    width: 4px;
-    height: 4px;
+    width: 9px;
+    height: 11px;
   }
   ::-webkit-scrollbar-track {
-    background: transparent;
+    background: color-mix(in srgb, var(--muted) 88%, var(--foreground) 12%);
+    border-radius: 999px;
   }
   ::-webkit-scrollbar-thumb {
-    background: var(--border);
-    border-radius: 2px;
+    background: #64748B;
+    border: 2px solid color-mix(in srgb, var(--muted) 88%, var(--foreground) 12%);
+    border-radius: 999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: var(--muted-foreground);
+    background: #10B981;
+  }
+  * {
+    scrollbar-width: auto;
+    scrollbar-color: #64748B color-mix(in srgb, var(--muted) 88%, var(--foreground) 12%);
   }
 }
 
