@@ -26,7 +26,7 @@ function normalizeHeaderKey(header: string): string {
   if (['manufacturername', 'manufacturer', 'manufacturercompany'].includes(clean)) return 'manufacturer';
   if ([
     'product', 'item', 'name', 'description', 'itemname', 'productname',
-    'particulars', 'itemdescription', 'productdescription', 'producttitle',
+    'particulars', 'itemdescription', 'productdescription', 'producttitle', 'invoiceproductname', 'invoicedescription', 'itemparticulars',
     'itemtitle', 'nameofproduct', 'nameofitem', 'productservice',
     'goodsdescription', 'materialdescription'
   ].includes(clean)) return 'productName';
@@ -41,7 +41,7 @@ function normalizeHeaderKey(header: string): string {
   if (['gst', 'gstpercent', 'gstrate', 'tax', 'taxpercent', 'vat', 'vatpercent', 'igstpercent'].includes(clean) || clean.startsWith('gst')) return 'gst';
 
   // Stock and packaging
-  if (['quantity', 'qty', 'qtypcs', 'stock', 'units', 'count', 'stockquantity', 'stockqty', 'quantityavailable', 'availablequantity', 'closingstock', 'openingstock', 'onhand', 'onhandquantity', 'vendorquantity', 'vendorqty', 'vendorstock', 'vendorstockquantity', 'closingqty', 'availableqty', 'physicalstock'].includes(clean)) return 'quantity';
+  if (['quantity', 'qty', 'qtypcs', 'stock', 'units', 'count', 'stockquantity', 'stockqty', 'quantityavailable', 'availablequantity', 'qtyreceived', 'receivedqty', 'receivedquantity', 'stockreceived', 'closingstock', 'openingstock', 'onhand', 'onhandquantity', 'vendorquantity', 'vendorqty', 'vendorstock', 'vendorstockquantity', 'closingqty', 'availableqty', 'physicalstock'].includes(clean)) return 'quantity';
   if (['unit', 'uom', 'pack', 'packing', 'packsize', 'unitofmeasure', 'measurementunit'].includes(clean)) return 'unit';
   if (['lowstockthreshold', 'lowstock', 'reorderlevel', 'reorderpoint', 'minimumstock'].includes(clean)) return 'lowStockThreshold';
 
