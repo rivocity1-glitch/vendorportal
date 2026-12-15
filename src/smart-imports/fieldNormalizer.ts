@@ -102,11 +102,28 @@ export function normalizeInvoiceRow(row: Record<string, any>): Record<string, an
 
 export function normalizeFields(columns: string[]): Record<string, any> {
   const normalized: Record<string, any> = {};
+  // Structured OCR rows use the canonical column order emitted by pipeline.ts.
+  // Keep legacy five-column reconstructed rows compatible.
   if (columns.length > 0 && columns[0]) normalized.productName = columns[0];
   if (columns.length > 1 && columns[1]) normalized.hsn = columns[1];
   if (columns.length > 2 && columns[2]) normalized.quantity = columns[2];
-  if (columns.length > 3 && columns[3]) normalized.purchasePrice = columns[3];
-  if (columns.length > 4 && columns[4]) normalized.mrp = columns[4];
+  if (columns.length > 3 && columns[3]) normalized.unit = columns[3];
+  if (columns.length > 4 && columns[4]) normalized.purchasePrice = columns[4];
+  if (columns.length > 5 && columns[5]) normalized.mrp = columns[5];
+  if (columns.length > 6 && columns[6]) normalized.batch = columns[6];
+  if (columns.length > 7 && columns[7]) normalized.expiry = columns[7];
+  if (columns.length > 8 && columns[8]) normalized.manufacturingDate = columns[8];
+  if (columns.length > 9 && columns[9]) normalized.gst = columns[9];
+  if (columns.length > 10 && columns[10]) normalized.ptr = columns[10];
+  if (columns.length > 11 && columns[11]) normalized.pts = columns[11];
+  if (columns.length > 12 && columns[12]) normalized.netRate = columns[12];
+  if (columns.length > 13 && columns[13]) normalized.cgst = columns[13];
+  if (columns.length > 14 && columns[14]) normalized.sgst = columns[14];
+  if (columns.length > 15 && columns[15]) normalized.igst = columns[15];
+  if (columns.length > 16 && columns[16]) normalized.barcode = columns[16];
+  if (columns.length > 17 && columns[17]) normalized.sku = columns[17];
+  if (columns.length > 18 && columns[18]) normalized.manufacturer = columns[18];
+  if (columns.length > 19 && columns[19]) normalized.brand = columns[19];
   return normalized;
 }
 
