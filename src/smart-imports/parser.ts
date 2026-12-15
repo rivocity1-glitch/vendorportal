@@ -118,8 +118,16 @@ export function parseInvoiceLines(lines: string[]): ParsedProduct[] {
           weight: null,
           unit: unit || null,
           confidence: 100,
-          manufacturingDate: null,
-          mfgDate: null
+          manufacturingDate: normalized.manufacturingDate || null,
+          mfgDate: normalized.manufacturingDate || null,
+          manufacturer: normalized.manufacturer || null,
+          brand: normalized.brand || null,
+          ptr: normalized.ptr != null ? parseFloat(String(normalized.ptr)) : null,
+          pts: normalized.pts != null ? parseFloat(String(normalized.pts)) : null,
+          netRate: normalized.netRate != null ? parseFloat(String(normalized.netRate)) : null,
+          cgst: normalized.cgst != null ? parseFloat(String(normalized.cgst)) : null,
+          sgst: normalized.sgst != null ? parseFloat(String(normalized.sgst)) : null,
+          igst: normalized.igst != null ? parseFloat(String(normalized.igst)) : null
         };
 
         parsedProducts.push(parsedProduct);
