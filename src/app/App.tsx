@@ -36,6 +36,7 @@ type Page =
   | "login"
   | "register"
   | "dashboard"
+  | "pos"
   | "orders"
   | "invoices"
   | "products"
@@ -254,6 +255,8 @@ export default function App() {
     switch (currentPage) {
       case "dashboard":
         return <Dashboard onNavigate={handleNavigate} />;
+      case "pos":
+        return <POS />;
       case "orders":
         return <Orders />;
       case "invoices":
