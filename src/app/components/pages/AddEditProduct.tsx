@@ -243,6 +243,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
         loose_step_quantity: product.loose_step_quantity == null ? "100" : String(product.loose_step_quantity), loose_unit: String(product.loose_unit || "Pcs")
       });
       setExistingImageUrls(imageUrls);
+      setImageCleared(false);
       setProductVariant(String(product.product_variant || ""));
       setPackagingType(String(product.packaging_type || ""));
       setImageUrl(imageUrls[0] || "");
