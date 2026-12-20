@@ -1,0 +1,9 @@
+[functions.vendor-shop-code-login]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/vendor-shop-code-login/index.ts"
+
+[functions.match-vendor-master-product]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/match-vendor-master-product/index.ts"
