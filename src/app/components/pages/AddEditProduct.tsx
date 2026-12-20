@@ -115,9 +115,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
         return;
       }
       const { data, error } = await supabase
-        .from("universal_products")
-        .select("id,name,brand,manufacturer,barcode,weight,unit,pack_size,product_variant,packaging_type,image_url")
-        .eq("id", masterId)
+        .rpc("get_vendor_catalogue_product_detail", { p_product_id: masterId })
         .maybeSingle();
       if (!cancelled && !error && data) {
         setSelectedMaster(data);
