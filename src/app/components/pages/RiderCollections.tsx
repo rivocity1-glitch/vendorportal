@@ -69,7 +69,7 @@ export default function RiderCollections() {
           ),
           riders ( rider_name )
         `)
-        .eq('status', 'returned')
+        .eq('status', 'returned_to_store')
         .order('returned_at', { ascending: false });
 
       if (error) throw error;
@@ -125,114 +125,26 @@ export default function RiderCollections() {
   const handleVerifyCash = async (collection: RiderCollection) => {
     if (!collection.orders) return;
 
-    // Confirmation dialog before continuing
     const confirmVerification = window.confirm(
-      "Verify Cash Collection\n\nThis will mark the COD payment as PAID and cannot be undone.\n\nClick OK to Verify or Cancel to exit."
+      "Verify Cash Collection\\n\\nThis confirms that the returned COD order and cash have been handed over to your store.\\n\\nContinue?"
     );
-
     if (!confirmVerification) return;
-    
+
     try {
       setActioningId(collection.id);
 
-      const now = new Date().toISOString();
-      const orderId = collection.order_id;
-      const vendorId = collection.orders.vendor_id;
-      const totalAmount = collection.orders.total_amount;
-      const subtotal = collection.orders.subtotal;
-      const paymentMethod = collection.orders.payment_method;
+      const { data, error } = await supabase.rpc('verify_rider_cash_collection', {
+        p_collection_id: collection.id,
+      });
 
-      // A) Update rider_collections status
-      try {
-        const { error: errCollection } = await supabase
-          .from('rider_collections')
-          .update({ status: 'verified', verified_at: now })
-          .eq('id', collection.id);
-        if (errCollection) throw errCollection;
-      } catch (err) {
-        console.error('Database operation failed in table: rider_collections', err);
-        throw err;
-      }
+      if (error) throw error;
+      if (!data?.success) throw new Error('Cash verification was not confirmed.');
 
-      // B) Update orders payment status
-      try {
-        const { error: errOrder } = await supabase
-          .from('orders')
-          .update({ payment_status: 'paid' })
-          .eq('id', orderId);
-        if (errOrder) throw errOrder;
-      } catch (err) {
-        console.error('Database operation failed in table: orders', err);
-        throw err;
-      }
-
-      // C) If payment_method is COD, check existing payments and conditionally insert
-      if (paymentMethod?.toLowerCase() === 'cod') {
-        try {
-          const { data: existingPayment, error: errCheckPayment } = await supabase
-            .from('payments')
-            .select('id, payment_status')
-            .eq('order_id', orderId)
-            .maybeSingle();
-
-          if (errCheckPayment) throw errCheckPayment;
-
-          // Skip if record exists AND payment_status is 'paid'
-          if (!(existingPayment && existingPayment.payment_status === 'paid')) {
-            const { error: errPayment } = await supabase
-              .from('payments')
-              .insert({
-                order_id: orderId,
-                amount: totalAmount,
-                payment_method: 'COD',
-                payment_status: 'paid',
-                created_at: now
-              });
-            if (errPayment) throw errPayment;
-          }
-        } catch (err) {
-          console.error('Database operation failed in table: payments', err);
-          throw err;
-        }
-      }
-
-      // D) Check existing financial_ledger entries and conditionally insert
-      try {
-        const { data: existingLedger, error: errCheckLedger } = await supabase
-          .from('financial_ledger')
-          .select('id')
-          .eq('entity_type', 'vendor')
-          .eq('reference_id', orderId)
-          .eq('transaction_type', 'sale')
-          .maybeSingle();
-
-        if (errCheckLedger) throw errCheckLedger;
-
-        if (!existingLedger) {
-          const { error: errLedger } = await supabase
-            .from('financial_ledger')
-            .insert({
-              entity_type: 'vendor',
-              entity_id: vendorId,
-              transaction_type: 'sale',
-              amount: subtotal,
-              reference_id: orderId,
-              remarks: 'COD payment verified by vendor'
-            });
-          if (errLedger) throw errLedger;
-        }
-      } catch (err) {
-        console.error('Database operation failed in table: financial_ledger', err);
-        throw err;
-      }
-
-      // Sync data directly from source to ensure absolute alignment
       await fetchCollections();
-      showSuccessToast('Cash Verified Successfully');
-
-    } catch (error) {
-      console.error('Verification flow completely halted due to error:', error);
-      alert('An error occurred during verification. Please try again.');
+      showSuccessToast(data.already_verified ? 'Collection Was Already Verified' : 'Cash Verified Successfully');
+    } catch (error: any) {
+      console.error('Cash verification failed:', error);
+      alert(error?.message || 'Unable to verify this cash collection. Please try again.');
     } finally {
       setActioningId(null);
     }
