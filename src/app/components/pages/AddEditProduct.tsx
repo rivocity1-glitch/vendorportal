@@ -521,68 +521,41 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
           if (!linkedVariantId) throw new Error("Product saved, but no shared catalogue variant was linked.");
         }
       } else {
-        if (!selectedMaster?.id && autoMasterStatus === "searching") {
-          throw new Error("Wait for the catalogue identity check to finish before saving this product.");
-        }
-        if (!selectedMaster?.id && autoMasterStatus === "review") {
-          throw new Error("Similar catalogue products were found. Select the exact SKU or complete its variant and packaging details before creating a new one.");
-        }
-        if (!selectedMaster?.id && (!form.brand.trim() || !finalWeightString)) {
-          throw new Error("Enter the product brand and pack size/unit so Rivo can safely match it or create a new shared catalogue SKU.");
-        }
 
-        const importPayload = {
-          name: form.name.trim(),
-          sourceName: form.name.trim(),
-          createCatalogueProduct: !selectedMaster?.id,
-          catalogProductId: selectedMaster?.id || null,
-          brand: form.brand.trim() || null,
-          description: form.description.trim() || null,
-          categoryId: selectedCategory.id,
-          sellingPrice: parseFloat(form.price),
-          costPrice: parseFloat(form.cost_price),
-          purchaseRate: parseFloat(form.cost_price),
-          mrp: parseFloat(form.mrp),
-          stock: parseInt(form.stock) || 0,
-          imageUrl: null,
-          barcode: form.barcode.trim() || null,
-          sku: form.sku.trim() || null,
-          manufacturer: selectedMaster?.manufacturer || null,
-          weight: finalWeightString,
-          unit: form.weightUnit || null,
-          productVariant: productVariant.trim() || null,
-          packagingType: packagingType.trim() || null,
-          packSize: finalWeightString,
-          batch: form.batch_number || null,
-          expiry: form.expiry_date || null,
-          gstRate: numericGst,
-          gstSlab: `${numericGst}%`,
-          ptr: form.ptr.trim() === "" ? null : parseFloat(form.ptr),
-          lowStockThreshold: 5
-        };
 
-        const { data, error } = await supabase.rpc("import_vendor_product", {
-          p_product: importPayload
-        });
-        if (error) throw error;
-        const importResult = Array.isArray(data) ? data[0] : data;
-        if (!importResult?.product_id) {
-          throw new Error("The catalogue import did not return a vendor listing ID.");
+        if (selectedMaster?.id) {
+          const importPayload = {
+            name: form.name.trim(), sourceName: form.name.trim(), createCatalogueProduct: false,
+            catalogProductId: selectedMaster.id, brand: form.brand.trim() || null,
+            description: form.description.trim() || null, categoryId: selectedCategory.id,
+            sellingPrice: parseFloat(form.price), costPrice: parseFloat(form.cost_price),
+            purchaseRate: parseFloat(form.cost_price), mrp: parseFloat(form.mrp),
+            stock: parseInt(form.stock) || 0, imageUrl: null, barcode: form.barcode.trim() || null,
+            sku: form.sku.trim() || null, manufacturer: selectedMaster.manufacturer || null,
+            weight: finalWeightString, unit: form.weightUnit || null,
+            productVariant: productVariant.trim() || null, packagingType: packagingType.trim() || null,
+            packSize: finalWeightString, batch: form.batch_number || null, expiry: form.expiry_date || null,
+            gstRate: numericGst, gstSlab: `${numericGst}%`,
+            ptr: form.ptr.trim() === "" ? null : parseFloat(form.ptr), lowStockThreshold: 5
+          };
+          const { data, error } = await supabase.rpc("import_vendor_product", { p_product: importPayload });
+          if (error) throw error;
+          const importResult = Array.isArray(data) ? data[0] : data;
+          if (!importResult?.product_id) throw new Error("The catalogue import did not return a vendor listing ID.");
+          savedProductId = String(importResult.product_id);
+          const vendorDetails = { ...productPayload };
+          if (!finalImageUrl) delete (vendorDetails as any).image_url;
+          const { error: detailsError } = await supabase.from("products").update(vendorDetails).eq("id", savedProductId);
+          if (detailsError) throw new Error(`The product was linked to the shared catalogue, but vendor details could not be saved: ${detailsError.message}`);
+        } else {
+          const { data: createdProduct, error: createError } = await supabase.from("products").insert(productPayload).select("id").single();
+          if (createError) {
+            if (createError.code === "23505") throw new Error("A product with this SKU or barcode already exists in your inventory.");
+            throw createError;
+          }
+          if (!createdProduct?.id) throw new Error("The product could not be created.");
+          savedProductId = createdProduct.id;
         }
-        savedProductId = String(importResult.product_id);
-
-        // The RPC creates or matches the shared catalogue SKU and links the
-        // vendor listing. Save the remaining vendor-only settings afterwards.
-        const vendorDetails = { ...productPayload };
-        if (!finalImageUrl) delete (vendorDetails as any).image_url;
-        const { error: detailsError } = await supabase
-          .from("products")
-          .update(vendorDetails)
-          .eq("id", savedProductId);
-        if (detailsError) {
-          throw new Error(`The product was linked to the shared catalogue, but vendor details could not be saved: ${detailsError.message}`);
-        }
-      }
 
       let uploadedVendorImageUrls: string[] = [];
       if (imageFiles.length > 0) {
@@ -722,16 +695,6 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
               <label className="block text-xs font-semibold text-muted-foreground mb-1 uppercase tracking-wider">Packaging type (optional)</label>
               <input type="text" placeholder="e.g. Pouch, Bottle, Jar, Box, Tube" value={packagingType} onChange={e => { setPackagingType(e.target.value); setSelectedMaster(null); }} className="w-full h-10 px-3 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-[#10B981]" />
             </div>
-            {autoMasterStatus !== "idle" && (
-              <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-xs">
-                {autoMasterStatus === "searching" ? "Checking Rivo master catalogue…" : autoMasterStatus === "exact" ? (
-                  <div className="flex items-center gap-3">
-                    {autoMasterMatch?.match?.image_url ? <img src={autoMasterMatch.match.image_url} alt="" className="w-14 h-14 object-contain rounded bg-white" /> : null}
-                    <div><p className="font-semibold text-emerald-800">Exact catalogue match found</p><p className="text-slate-700">{autoMasterMatch?.match?.name} · {autoMasterMatch?.match?.pack_size} · {[autoMasterMatch?.match?.product_variant, autoMasterMatch?.match?.packaging_type].filter(Boolean).join(" · ")}</p><p className="text-emerald-700">{autoMasterMatch?.match?.image_url ? "Shared catalogue image will be used." : "Matched, but no master image is available yet."}</p></div>
-                  </div>
-                ) : <p className="text-amber-800">{autoMasterMatch?.reason || "No exact master product match. Select a master product manually or continue without a match."}</p>}
-              </div>
-            )}
             <div>
               <label className="block text-xs font-semibold text-muted-foreground mb-1 uppercase tracking-wider">Category *</label>
               <select required value={form.category_id} onChange={e => handleField("category_id", e.target.value)} className="w-full h-10 px-3 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-[#10B981]">
