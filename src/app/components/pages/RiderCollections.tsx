@@ -70,6 +70,7 @@ export default function RiderCollections() {
           riders ( rider_name )
         `)
         .eq('status', 'returned_to_store')
+        .in('collection_method', ['cash', 'cod'])
         .order('returned_at', { ascending: false });
 
       if (error) throw error;
