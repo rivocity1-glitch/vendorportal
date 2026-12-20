@@ -210,57 +210,32 @@ export function Products({
             .map(row => row.universal_product_id)
             .filter((id): id is string => typeof id === "string" && !!id)
         ));
-        const sharedImagesByMaster = new Map<string, string[]>();
         const canonicalImagesByMaster = new Map<string, string[]>();
 
         if (universalIds.length > 0) {
-          const [galleryResult, masterResult] = await Promise.all([
-            supabase
-              .from("universal_product_images")
-              .select("universal_product_id, image_url, is_primary, created_at")
-              .in("universal_product_id", universalIds)
-              .order("is_primary", { ascending: false })
-              .order("created_at", { ascending: true }),
-            supabase
-              .from("universal_products")
-              .select("id, image_url")
-              .in("id", universalIds)
-          ]);
+          const { data: masterRows, error: masterError } = await supabase.rpc(
+            "get_vendor_import_catalogue_details",
+            { p_product_ids: universalIds }
+          );
 
-          if (galleryResult.error) {
-            console.warn("Shared catalogue product images could not be loaded:", galleryResult.error.message);
+          if (masterError) {
+            console.warn("Approved catalogue image details could not be loaded:", masterError.message);
           } else {
-            (galleryResult.data || []).forEach((imageRow: any) => {
-              const current = sharedImagesByMaster.get(imageRow.universal_product_id) || [];
-              getProductImageUrls(imageRow.image_url).forEach(url => {
-                if (!current.includes(url) && current.length < 5) current.push(url);
-              });
-              sharedImagesByMaster.set(imageRow.universal_product_id, current);
-            });
-          }
-
-          if (masterResult.error) {
-            console.warn("Canonical product images could not be loaded:", masterResult.error.message);
-          } else {
-            (masterResult.data || []).forEach((master: any) => {
-              canonicalImagesByMaster.set(master.id, getProductImageUrls(master.image_url));
+            (masterRows || []).forEach((master: any) => {
+              canonicalImagesByMaster.set(
+                master.universal_product_id,
+                getProductImageUrls(master.image_url)
+              );
             });
           }
         }
 
         const mapped = rows.map((p: any) => {
           const vendorImages = getProductImageUrls(p.image_url);
-          const sharedImages = p.universal_product_id
-            ? sharedImagesByMaster.get(p.universal_product_id) || []
-            : [];
           const canonicalImages = p.universal_product_id
             ? canonicalImagesByMaster.get(p.universal_product_id) || []
             : [];
-          const resolvedImageUrls = vendorImages.length
-            ? vendorImages
-            : sharedImages.length
-              ? sharedImages
-              : canonicalImages;
+          const resolvedImageUrls = vendorImages.length ? vendorImages : canonicalImages;
           const resolvedImageUrl = resolvedImageUrls.length ? JSON.stringify(resolvedImageUrls.slice(0, 5)) : p.image_url;
           const currentStock = Number(p.stock ?? 0);
 
