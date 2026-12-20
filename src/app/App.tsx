@@ -21,6 +21,7 @@ import { supabase } from "../lib/supabase";
 import Subscriptions from "./components/pages/subscriptions";
 import SmartImport from "./components/pages/SmartImport";
 import { FloatingSupport } from "./components/FloatingSupport";
+import { POS } from "./components/pages/POS";
 
 // Legal & Info Page Imports
 import { VendorTerms } from "./components/legal/VendorTerms";
