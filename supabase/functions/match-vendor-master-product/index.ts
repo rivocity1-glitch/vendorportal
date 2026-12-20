@@ -85,8 +85,10 @@ Deno.serve(async (req: Request) => {
     if (authError || !auth.user) return json({ error: "Invalid or expired session" }, 401);
 
     const { data: vendor, error: vendorError } = await db.from("vendors")
-      .select("id").eq("auth_user_id", auth.user.id).maybeSingle();
-    if (vendorError || !vendor) return json({ error: "Vendor account not found" }, 403);
+      .select("id,status").eq("auth_user_id", auth.user.id).maybeSingle();
+    if (vendorError || !vendor || String(vendor.status || "").toLowerCase() !== "approved") {
+      return json({ error: "An approved vendor account is required." }, 403);
+    }
 
     const body = await req.json();
     const name = String(body?.name ?? "").trim();
