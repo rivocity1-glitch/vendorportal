@@ -501,6 +501,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
           if (!createdProduct?.id) throw new Error("The product could not be created.");
           savedProductId = createdProduct.id;
         }
+      }
 
       let uploadedVendorImageUrls: string[] = [];
       if (imageFiles.length > 0) {
