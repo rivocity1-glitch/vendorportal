@@ -101,8 +101,6 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
   const [masterSearching, setMasterSearching] = useState(false);
   const [productVariant, setProductVariant] = useState("");
   const [packagingType, setPackagingType] = useState("");
-  const [autoMasterMatch, setAutoMasterMatch] = useState<any | null>(null);
-  const [autoMasterStatus, setAutoMasterStatus] = useState<"idle" | "searching" | "exact" | "review" | "unmatched">("idle");
 
 
 
@@ -184,59 +182,6 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
   }, [form.name, selectedMaster?.id]);
 
 
-  useEffect(() => {
-    let cancelled = false;
-    const name = form.name.trim();
-    const brand = form.brand.trim();
-    const packSize = form.weightValue.trim() ? `${form.weightValue.trim()} ${form.weightUnit}` : "";
-    if (name.length < 3 || !brand || !packSize) {
-      setAutoMasterMatch(null);
-      setAutoMasterStatus("idle");
-      return;
-    }
-    const timer = window.setTimeout(async () => {
-      setAutoMasterStatus("searching");
-      const { data, error } = await supabase.functions.invoke("match-vendor-master-product", {
-        body: {
-          name, brand, pack_size: packSize, unit: form.weightUnit,
-          product_variant: productVariant.trim(),
-          packaging_type: packagingType.trim(), barcode: form.barcode.trim()
-        }
-      });
-      if (cancelled) return;
-      if (error || !data) {
-        setAutoMasterMatch(null);
-        setAutoMasterStatus("unmatched");
-        return;
-      }
-      setAutoMasterMatch(data);
-      setAutoMasterStatus(data.status || "unmatched");
-      if (data.status === "exact" && data.match?.id) {
-        const master = data.match;
-        setSelectedMaster(master);
-        const pack = String(master.pack_size || master.weight || "").trim();
-        const packMatch = pack.match(/^([0-9]+(?:\.[0-9]+)?)\s*(kg|g|gm|ml|ltr|l|pcs|bottle|pack|unit|set|dozen)?$/i);
-        const aliases: Record<string, string> = { g: "Gm", gm: "Gm", kg: "Kg", ml: "Ml", l: "Ltr", ltr: "Ltr", pcs: "Pcs", bottle: "Bottle", pack: "Pack", unit: "Unit", set: "Set", dozen: "Dozen" };
-        const masterUnit = String(master.unit || "").trim().toLowerCase();
-        const normalizedMasterUnit = aliases[masterUnit] || "";
-        setForm(current => ({
-          ...current,
-          name: master.name || current.name,
-          brand: master.brand || current.brand,
-          barcode: master.barcode || current.barcode,
-          category_id: master.category_id || current.category_id,
-          description: master.description || current.description,
-          ...(packMatch ? {
-            weightValue: packMatch[1],
-            weightUnit: aliases[(packMatch[2] || "").toLowerCase()] || normalizedMasterUnit || current.weightUnit
-          } : normalizedMasterUnit ? { weightUnit: normalizedMasterUnit } : {})
-        }));
-        setProductVariant(master.product_variant || "");
-        setPackagingType(master.packaging_type || "");
-      }
-    }, 450);
-    return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [form.name, form.brand, form.weightValue, form.weightUnit, form.barcode, productVariant, packagingType]);
 
   // Hydrate the form whenever the selected product changes, including Previous/Next navigation.
   useEffect(() => {
