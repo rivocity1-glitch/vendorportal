@@ -21,6 +21,7 @@ import { supabase } from "../lib/supabase";
 import Subscriptions from "./components/pages/subscriptions";
 import SmartImport from "./components/pages/SmartImport";
 import { FloatingSupport } from "./components/FloatingSupport";
+import { POS } from "./components/pages/POS";
 
 // Legal & Info Page Imports
 import { VendorTerms } from "./components/legal/VendorTerms";
@@ -35,6 +36,7 @@ type Page =
   | "login"
   | "register"
   | "dashboard"
+  | "pos"
   | "orders"
   | "invoices"
   | "products"
@@ -253,6 +255,8 @@ export default function App() {
     switch (currentPage) {
       case "dashboard":
         return <Dashboard onNavigate={handleNavigate} />;
+      case "pos":
+        return <POS />;
       case "orders":
         return <Orders />;
       case "invoices":
