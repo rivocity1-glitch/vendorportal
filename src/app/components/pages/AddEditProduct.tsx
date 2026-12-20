@@ -91,6 +91,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [existingImageUrls, setExistingImageUrls] = useState<string[]>([]);
+  const [imageCleared, setImageCleared] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [isDragActive, setIsDragActive] = useState(false);
   const [isImageError, setIsImageError] = useState(false);
@@ -292,7 +293,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
       return;
     }
     setExistingImageUrls([]);
-   
+    setImageCleared(false);
     setImageFiles(selected);
     setImageFile(selected[0]);
     setImageUrl(URL.createObjectURL(selected[0]));
@@ -304,6 +305,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
     setImageFiles(next);
     setImageFile(next[0] || null);
     setImageUrl(next[0] ? URL.createObjectURL(next[0]) : "");
+    setImageCleared(next.length === 0);
     setIsImageError(false);
   };
 
@@ -330,7 +332,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
     setImageFile(null);
     setImageFiles([]);
     setExistingImageUrls([]);
-   
+    setImageCleared(true);
     setIsImageError(false);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
@@ -433,6 +435,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
         description: form.description || null,
         stock: parseInt(form.stock) || 0,
         image_url: finalImageUrl || null,
+        hide_shared_image: imageCleared && imageFiles.length === 0,
         is_exclusive: form.is_exclusive,
         allow_loose_quantity: form.allow_loose_quantity,
         loose_min_quantity: form.allow_loose_quantity ? looseMin : null,
@@ -489,7 +492,6 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
           if (!importResult?.product_id) throw new Error("The catalogue import did not return a vendor listing ID.");
           savedProductId = String(importResult.product_id);
           const vendorDetails = { ...productPayload };
-          if (!finalImageUrl) delete (vendorDetails as any).image_url;
           const { error: detailsError } = await supabase.from("products").update(vendorDetails).eq("id", savedProductId);
           if (detailsError) throw new Error(`The product was linked to the shared catalogue, but vendor details could not be saved: ${detailsError.message}`);
         } else {
@@ -529,6 +531,7 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
         if (galleryUpdateError) throw galleryUpdateError;
         setExistingImageUrls(uploadedVendorImageUrls);
         setImageUrl(uploadedVendorImageUrls[0] || "");
+        setImageCleared(false);
       }
 
       onNavigate("products");
@@ -780,9 +783,8 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
 
             <div className="border-t border-border pt-3">
               <p className="text-[10px] leading-relaxed text-muted-foreground">
-                This photo is optional and is shown as this vendor's own product image. If you leave it empty,
-                RivoCity uses the approved shared product image when one is available. Your photo is never
-                added to the shared product catalogue.
+                This photo is optional. If you remove it and save, this vendor listing will remain image-free,
+                even when a shared catalogue image exists. Uploaded photos may be added to the shared product gallery.
               </p>
             </div>
           </div>
