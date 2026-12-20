@@ -87,6 +87,7 @@ export function POS() {
       <div><p className="text-xs font-semibold uppercase tracking-wider text-emerald-600">Retail counter</p><h1 className="mt-1 text-2xl font-bold text-foreground">POS Billing</h1><p className="mt-1 text-sm text-muted-foreground">Build a walk-in bill using your RivoCity product catalogue.</p></div>
       <button onClick={() => void loadProducts()} disabled={loading} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}/> Refresh products</button>
     </div>
+    <div role="status" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"><strong>Coming Soon</strong><span className="ml-2">POS checkout is under development. You can explore products and prepare draft bills, but payments and live stock updates are not available yet.</span></div>
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
       <div className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Catalogue loaded</p><p className="mt-1 text-2xl font-bold">{products.length}</p></div>
       <div className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Items in bill</p><p className="mt-1 text-2xl font-bold">{cart.reduce((n,l)=>n+l.quantity,0)}</p></div>
