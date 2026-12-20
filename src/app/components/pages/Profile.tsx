@@ -714,7 +714,7 @@ export function Profile() {
 
   const handleDeleteAccount = () => {
     window.open(
-      "https://rivocity.com/delete-account",
+      "https://rivocity.com/delete-account?type=vendor",
       "_blank",
       "noopener,noreferrer"
     );
