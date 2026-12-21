@@ -171,6 +171,17 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    const { data: categoryRows, error: categoryError } = await admin.from("product_categories")
+      .select("id,name")
+      .eq("status", "active")
+      .not("parent_id", "is", null);
+    if (categoryError) throw categoryError;
+    const categoryKey = (value: unknown) => String(value ?? "").normalize("NFKD")
+      .toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
+    const categoryIds = new Map<string, string>(
+      (categoryRows || []).map((row: any) => [categoryKey(row.name), row.id])
+    );
+
     const counts = {
       imported: 0,
       created_vendor_listings: 0,
@@ -214,7 +225,11 @@ Deno.serve(async (req: Request) => {
         sellingPrice,
         mrp: Math.max(0, numeric(item.mrp, 0)),
         stock: quantity,
-        categoryId: null,
+        categoryId: (() => {
+          const rawCategory = clean(item.category);
+          const categoryName = rawCategory ? rawCategory.split(/[>\\/|]/).filter(Boolean).pop()?.trim() : null;
+          return categoryName ? categoryIds.get(categoryKey(categoryName)) || null : null;
+        })(),
         createCatalogueProduct: true,
         sourceSystem: "bb99",
         sourceProductId: externalId,
@@ -284,7 +299,7 @@ Deno.serve(async (req: Request) => {
       counts.deactivated_missing += batch.length;
     }
 
-    const status = counts.failed === 0 ? "success" : "partial";
+    const status = counts.failed === 0 && counts.review_required === 0 ? "success" : "partial";
     const { error: updateError } = await admin.from("vendor_inventory_integrations")
       .update({
         last_sync_at: new Date().toISOString(),
