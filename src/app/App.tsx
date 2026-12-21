@@ -20,6 +20,7 @@ import { Settings } from "./components/pages/Settings";
 import { supabase } from "../lib/supabase";
 import Subscriptions from "./components/pages/subscriptions";
 import SmartImport from "./components/pages/SmartImport";
+import { POS } from "./components/pages/POS";
 import { FloatingSupport } from "./components/FloatingSupport";
 
 // Legal & Info Page Imports
@@ -255,16 +256,7 @@ export default function App() {
       case "dashboard":
         return <Dashboard onNavigate={handleNavigate} />;
       case "pos":
-        return (
-          <div className="flex min-h-[60vh] items-center justify-center p-6">
-            <div className="w-full max-w-lg rounded-2xl border border-emerald-200 bg-card p-8 text-center shadow-sm dark:border-emerald-900">
-              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-2xl dark:bg-emerald-950">🛠️</div>
-              <p className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-600">Coming Soon</p>
-              <h2 className="mt-2 text-2xl font-bold text-foreground">POS Billing</h2>
-              <p className="mt-3 text-sm leading-6 text-muted-foreground">We’re working on POS billing for your store. It will be available here once checkout, payments and inventory updates are ready.</p>
-            </div>
-          </div>
-        );
+        return <POS />;
       case "orders":
         return <Orders />;
       case "invoices":
