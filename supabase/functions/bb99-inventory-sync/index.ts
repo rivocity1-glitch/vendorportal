@@ -177,7 +177,7 @@ Deno.serve(async (req: Request) => {
       .not("parent_id", "is", null);
     if (categoryError) throw categoryError;
     const categoryKey = (value: unknown) => String(value ?? "").normalize("NFKD")
-      .toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
+      .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
     const categoryIds = new Map<string, string>(
       (categoryRows || []).map((row: any) => [categoryKey(row.name), row.id])
     );
