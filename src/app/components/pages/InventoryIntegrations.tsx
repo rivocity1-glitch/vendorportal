@@ -192,7 +192,7 @@ export function InventoryIntegrations() {
                 </div>
               </div>
               <span className={`rounded-full px-3 py-1 text-xs font-bold ${integration.is_enabled ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300" : "bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"}`}>
-                {integration.is_enabled ? "Automatic sync enabled" : "Connection configured · Sync disabled"}
+                {integration.is_enabled ? "Sync enabled" : "Connection configured · Sync disabled"}
               </span>
             </div>
 
@@ -217,7 +217,7 @@ export function InventoryIntegrations() {
 
             <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1.5"><Clock3 className="h-3.5 w-3.5" /> Last sync: {lastSyncLabel}</span>
-              <span>Configured interval: {Math.round(integration.sync_interval_seconds / 60)} minutes</span>
+              <span>Target sync interval: {Math.round(integration.sync_interval_seconds / 60)} minutes · Scheduler not activated</span>
             </div>
 
             <div className="mt-5 flex flex-wrap gap-2">
