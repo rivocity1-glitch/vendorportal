@@ -9,6 +9,7 @@ import { Products } from "./components/pages/Products";
 import { AddEditProduct } from "./components/pages/AddEditProduct";
 import { ProductVariants } from "./components/pages/ProductVariants";
 import { Inventory } from "./components/pages/Inventory";
+import { InventoryIntegrations } from "./components/pages/InventoryIntegrations";
 import { Offers } from "./components/pages/Offers";
 import { Analytics } from "./components/pages/Analytics";
 import { Settlements } from "./components/pages/Settlements";
@@ -44,6 +45,7 @@ type Page =
   | "add-product"
   | "product-variants"
   | "inventory"
+  | "inventory-integrations"
   | "offers"
   | "analytics"
   | "settlements"
@@ -278,6 +280,8 @@ export default function App() {
         return <ProductVariants onNavigate={handleNavigate} initialProduct={pageParams?.product} />;
       case "inventory":
         return <Inventory />;
+      case "inventory-integrations":
+        return <InventoryIntegrations />;
       case "offers":
         return <Offers />;
       case "analytics":
