@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import {
-  LayoutDashboard, ShoppingBag, FileText, Package, Boxes, Tag, BarChart3, MonitorCheck,
+  LayoutDashboard, ShoppingBag, FileText, Package, Boxes, Database, Tag, BarChart3, MonitorCheck,
   Wallet, CreditCard, Star, Bell, Store, User, Settings, Zap, Menu, X,
   ChevronRight, Moon, Sun, LogOut
 } from "lucide-react";
@@ -10,7 +10,7 @@ import { notificationSync } from "../../lib/notificationSync";
 import { updateStoreOperations } from "../../services/vendorService";
 
 type Page =
-  | "dashboard" | "pos" | "orders" | "invoices" | "products" | "add-product" | "inventory"
+  | "dashboard" | "pos" | "orders" | "invoices" | "products" | "add-product" | "inventory" | "inventory-integrations"
   | "offers" | "analytics" | "settlements" | "subscriptions"
   | "reviews" | "notifications"
   | "store" | "profile" | "settings" | "register";
@@ -40,6 +40,7 @@ const navItems = [
   { id: "invoices", label: "Invoices", icon: FileText, visible: true },
   { id: "products", label: "Products", icon: Package, visible: true },
   { id: "inventory", label: "Inventory", icon: Boxes, visible: true },
+  { id: "inventory-integrations", label: "Inventory Integrations", icon: Database, visible: true },
   { id: "offers", label: "Offers & Marketing", icon: Tag, visible: false },
   { id: "analytics", label: "Analytics", icon: BarChart3, visible: false },
   { id: "settlements", label: "Settlements", icon: Wallet, visible: true },
@@ -284,6 +285,7 @@ export function Layout({ currentPage, onNavigate, onLogout, isDark, onToggleThem
     products: "Products",
     "add-product": "Add Product",
     inventory: "Inventory",
+    "inventory-integrations": "Inventory Integrations",
     offers: "Offers & Marketing",
     analytics: "Analytics",
     settlements: "Settlements",
