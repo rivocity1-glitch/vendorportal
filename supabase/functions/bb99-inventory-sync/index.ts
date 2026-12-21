@@ -204,6 +204,25 @@ Deno.serve(async (req: Request) => {
         return;
       }
 
+      if (Array.isArray(item.variants) && item.variants.length > 0) {
+        const reason = "Nested BB99 variants require a dedicated variant mapping; this product was held for review.";
+        counts.review_required++;
+        errors.push({ sku, name, reason });
+        queueRows.push({
+          source_fingerprint: await fingerprint(`${targetVendorId}:bb99:${externalId}`),
+          source_file: "bb99_api_v81",
+          source_row_number: index + 1,
+          product_name: name,
+          brand: clean(item.brand),
+          source_company: integration.external_shop_name,
+          source_sku: sku,
+          reason,
+          payload: { ...item, source_system: "bb99", source_product_id: externalId },
+          review_status: "pending",
+        });
+        return;
+      }
+
       const rawBarcode = clean(item.barcode);
       const gtin = rawBarcode && /^\d{8,14}$/.test(rawBarcode) ? rawBarcode : null;
       const pack = extractPack(item.variant_label) || extractPack(name);
