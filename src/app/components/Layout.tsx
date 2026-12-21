@@ -35,7 +35,7 @@ interface NotificationItem {
 
 const navItems = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, visible: true },
-  { id: "pos", label: "POS Billing", icon: MonitorCheck, visible: false },
+  { id: "pos", label: "POS Billing", icon: MonitorCheck, visible: true },
   { id: "orders", label: "Orders", icon: ShoppingBag, hasBadge: true, badgeKey: "orders", visible: true },
   { id: "invoices", label: "Invoices", icon: FileText, visible: true },
   { id: "products", label: "Products", icon: Package, visible: true },
