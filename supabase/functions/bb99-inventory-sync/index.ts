@@ -63,30 +63,41 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "POST required" }, 405);
 
   try {
-    const bearer = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
+    const bearer = (req.headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "").trim();
     if (!bearer) return json({ error: "Authentication required" }, 401);
 
-    const authClient = createClient(supabaseUrl, anonKey, {
-      global: { headers: { Authorization: `Bearer ${bearer}` } },
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-    const { data: auth, error: authError } = await authClient.auth.getUser(bearer);
-    if (authError || !auth.user) return json({ error: "Invalid or expired session" }, 401);
+    // Scheduled server-to-server runs use the project's service-role JWT.
+    // Supabase verifies this JWT at the gateway; never expose it to vendor clients.
+    const isServiceRole = bearer === serviceKey;
+    let userId: string | null = null;
+    let vendor: { id: string; status: string } | null = null;
+    let adminUser: { id: string } | null = null;
 
-    const { data: vendor } = await admin.from("vendors")
-      .select("id,status")
-      .eq("auth_user_id", auth.user.id)
-      .maybeSingle();
+    if (!isServiceRole) {
+      const authClient = createClient(supabaseUrl, anonKey, {
+        global: { headers: { Authorization: `Bearer ${bearer}` } },
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { data: auth, error: authError } = await authClient.auth.getUser(bearer);
+      if (authError || !auth.user) return json({ error: "Invalid or expired session" }, 401);
+      userId = auth.user.id;
 
-    const { data: adminUser } = await admin.from("admin_users")
-      .select("id")
-      .eq("auth_user_id", auth.user.id)
-      .eq("is_active", true)
-      .maybeSingle();
+      const { data: vendorRow } = await admin.from("vendors")
+        .select("id,status")
+        .eq("auth_user_id", userId)
+        .maybeSingle();
+      vendor = vendorRow;
 
-    if (!vendor && !adminUser) return json({ error: "Vendor or active admin account required" }, 403);
-    if (vendor && String(vendor.status).toLowerCase() !== "approved") {
-      return json({ error: "Approved vendor account required" }, 403);
+      const { data: adminRow } = await admin.from("admin_users")
+        .select("id")
+        .eq("auth_user_id", userId)
+        .eq("is_active", true)
+        .maybeSingle();
+      adminUser = adminRow;
+
+      if (!vendor && !adminUser) return json({ error: "Vendor or active admin account required" }, 403);
+    } else {
+      adminUser = { id: "service-role-scheduler" };
     }
 
     const body = await req.json().catch(() => ({}));
