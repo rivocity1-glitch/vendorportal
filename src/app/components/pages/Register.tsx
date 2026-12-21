@@ -722,13 +722,40 @@ export function Register({ onNavigateToLogin }: RegisterProps) {
         },
       });
 
+      let authenticatedUser = authData?.user ?? null;
+
+      // A previous attempt may have created the Auth user before vendor
+      // provisioning failed. Let that same user resume with their password.
       if (authError) {
-        throw new Error(
-          `Authentication setup failed: ${authError.message}`
-        );
+        const message = authError.message.toLowerCase();
+        const isExistingAccount =
+          message.includes("already registered") ||
+          message.includes("already exists");
+
+        if (!isExistingAccount) {
+          throw new Error(
+            `Authentication setup failed: ${authError.message}`
+          );
+        }
+
+        const {
+          data: signInData,
+          error: signInError,
+        } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password,
+        });
+
+        if (signInError || !signInData?.user) {
+          throw new Error(
+            "An account already exists for this email. Sign in with its existing password, or use password recovery."
+          );
+        }
+
+        authenticatedUser = signInData.user;
       }
 
-      if (!authData?.user) {
+      if (!authenticatedUser) {
         throw new Error(
           "Could not initialize the vendor authentication account."
         );
@@ -770,7 +797,7 @@ export function Register({ onNavigateToLogin }: RegisterProps) {
       } = await supabase
         .from("vendors")
         .insert({
-          auth_user_id: authData.user.id,
+          auth_user_id: authenticatedUser.id,
           shop_name: shopName.trim(),
           owner_name: ownerName.trim(),
           email: cleanEmail,
