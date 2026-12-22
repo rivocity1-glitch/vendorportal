@@ -680,9 +680,12 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
       // Their verification metadata remains pending for automated reconciliation;
       // no vendor catalogue match request or Admin Review row is created.
 
-      // The database transaction creates or links the shared master and vendor listing.
-      for (let offset = 0; offset < importPayloads.length; offset += 100) {
-        const batch = importPayloads.slice(offset, offset + 100);
+      // Keep each transaction short. Family-aware catalogue matching performs
+      // identity checks and family/variant writes per row; large batches can
+      // exceed Supabase's statement timeout on real vendor catalogues.
+      const IMPORT_BATCH_SIZE = 5;
+      for (let offset = 0; offset < importPayloads.length; offset += IMPORT_BATCH_SIZE) {
+        const batch = importPayloads.slice(offset, offset + IMPORT_BATCH_SIZE);
         const { data, error: batchError } = await supabase.rpc("import_vendor_products_batch_with_family", {
           p_products: batch
         });
@@ -786,8 +789,8 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
       </div>
 
       {error && (
-        <div className="p-4 bg-[#FEE2E2] text-[#991B1B] rounded-xl text-sm font-medium border border-[#FEE2E2]">
-          {error}
+        <div role="alert" className="flex items-start gap-3 p-4 bg-red-50 text-red-800 dark:bg-red-950/30 dark:text-red-300 rounded-xl text-sm font-medium border border-red-200 dark:border-red-900/60 break-words">
+          <span className="min-w-0">{error}</span>
         </div>
       )}
 
@@ -893,13 +896,9 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
 
           </div>
 
-          <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-end gap-3">
 
-            <p className="text-xs text-muted-foreground">
-              Existing products link to the shared catalogue. Clearly new products create one shared catalogue entry. Complete but ambiguous identities create a provisional SKU marked for automated reconciliation; rows missing brand/pack data or carrying a barcode conflict must be corrected before import.
-            </p>
-
-            <div className="flex gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
 
               <button
                 type="button"
@@ -916,7 +915,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                   items.filter(i => i.selected).length === 0 &&
                   items.filter(i => i.status === "Needs Review").length === 0
                 }
-                className="h-9 px-4 rounded-lg bg-[#10B981] hover:bg-[#059669] text-white text-sm font-medium flex items-center justify-center gap-2 disabled:opacity-50"
+                className="min-h-9 px-4 py-2 rounded-lg bg-[#10B981] hover:bg-[#059669] text-white text-sm font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Save className="w-4 h-4" />
                 Process Import (
@@ -950,7 +949,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
               onScroll={handleBottomScroll}
               className="smart-import-horizontal-scrollbar overflow-x-auto w-full relative"
             >
-              <table className="w-full whitespace-nowrap border-collapse">
+              <table className="min-w-[1900px] w-full whitespace-nowrap border-collapse table-auto">
 
                 <thead>
                   <tr className="border-b border-border bg-muted/40 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
