@@ -23,7 +23,7 @@ import SmartImport from "./components/pages/SmartImport";
 import { POS } from "./components/pages/POS";
 import { FloatingSupport } from "./components/FloatingSupport";
 import { PushNotificationButton } from "./components/PushNotificationButton";
-import { registerWebPushForCurrentUser } from "../lib/webPushNotifications";
+import { registerWebPushForCurrentUser, unregisterWebPushForCurrentUser } from "../lib/webPushNotifications";
 
 // Legal & Info Page Imports
 import { VendorTerms } from "./components/legal/VendorTerms";
@@ -209,6 +209,11 @@ export default function App() {
   };
 
   const handleLogout = async () => {
+    try {
+      await unregisterWebPushForCurrentUser("vendor");
+    } catch (error) {
+      console.warn("Vendor push-token cleanup failed:", error);
+    }
     localStorage.removeItem("rivo_vendor_session");
     await supabase.auth.signOut();
     setIsLoggedIn(false);
