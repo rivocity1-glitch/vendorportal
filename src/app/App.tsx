@@ -22,6 +22,8 @@ import Subscriptions from "./components/pages/subscriptions";
 import SmartImport from "./components/pages/SmartImport";
 import { POS } from "./components/pages/POS";
 import { FloatingSupport } from "./components/FloatingSupport";
+import { PushNotificationButton } from "./components/PushNotificationButton";
+import { registerWebPushForCurrentUser } from "../lib/webPushNotifications";
 
 // Legal & Info Page Imports
 import { VendorTerms } from "./components/legal/VendorTerms";
@@ -188,6 +190,13 @@ export default function App() {
 
     return () => subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (!isLoggedIn || typeof Notification === "undefined" || Notification.permission !== "granted") return;
+    void registerWebPushForCurrentUser("vendor").catch((error) => {
+      console.warn("Vendor Web Push token registration failed:", error);
+    });
+  }, [isLoggedIn]);
 
   const handleLoginSuccess = () => {
     checkActiveSession();
@@ -356,6 +365,7 @@ export default function App() {
       vendorMeta={activeVendor}
     >
       {renderPage()}
+      <PushNotificationButton appId="vendor" />
       <FloatingSupport onNavigate={handleNavigate} />
     </Layout>
   );
