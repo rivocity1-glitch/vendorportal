@@ -10,7 +10,7 @@ import { notificationSync } from "../../lib/notificationSync";
 import { updateStoreOperations } from "../../services/vendorService";
 
 type Page =
-  | "dashboard" | "pos" | "orders" | "invoices" | "products" | "add-product" | "inventory"
+  | "dashboard" | "orders" | "invoices" | "products" | "add-product" | "inventory"
   | "offers" | "analytics" | "settlements" | "subscriptions"
   | "reviews" | "notifications"
   | "store" | "profile" | "settings" | "register";
@@ -35,7 +35,6 @@ interface NotificationItem {
 
 const navItems = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, visible: true },
-  { id: "pos", label: "POS Billing", icon: MonitorCheck, visible: true },
   { id: "orders", label: "Orders", icon: ShoppingBag, hasBadge: true, badgeKey: "orders", visible: true },
   { id: "invoices", label: "Invoices", icon: FileText, visible: true },
   { id: "products", label: "Products", icon: Package, visible: true },
@@ -278,7 +277,6 @@ export function Layout({ currentPage, onNavigate, onLogout, isDark, onToggleThem
 
   const pageLabels: Record<string, string> = {
     dashboard: "Dashboard",
-    pos: "POS Billing",
     orders: "Orders",
     invoices: "Invoices",
     products: "Products",

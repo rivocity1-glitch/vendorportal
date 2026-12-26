@@ -20,7 +20,6 @@ import { Settings } from "./components/pages/Settings";
 import { supabase } from "../lib/supabase";
 import Subscriptions from "./components/pages/subscriptions";
 import SmartImport from "./components/pages/SmartImport";
-import { POS } from "./components/pages/POS";
 import { FloatingSupport } from "./components/FloatingSupport";
 import { PushNotificationButton } from "./components/PushNotificationButton";
 import { registerWebPushForCurrentUser, unregisterWebPushForCurrentUser } from "../lib/webPushNotifications";
@@ -38,7 +37,6 @@ type Page =
   | "login"
   | "register"
   | "dashboard"
-  | "pos"
   | "orders"
   | "invoices"
   | "products"
@@ -269,8 +267,6 @@ export default function App() {
     switch (currentPage) {
       case "dashboard":
         return <Dashboard onNavigate={handleNavigate} />;
-      case "pos":
-        return <POS />;
       case "orders":
         return <Orders />;
       case "invoices":
