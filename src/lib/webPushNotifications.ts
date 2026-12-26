@@ -4,7 +4,9 @@ type RivoWebAppId = "vendor" | "admin" | "lane";
 
 type RivoMessagingClient = {
   isSupported: boolean;
+  projectId?: string;
   onRegistered: (callback: (fid: string) => void) => () => void;
+  onUnregistered: (callback: (fid: string) => void) => () => void;
   onMessage: (callback: (payload: any) => void) => () => void;
   register: (options: { vapidKey: string; serviceWorkerRegistration: ServiceWorkerRegistration }) => Promise<void>;
   unregister: () => Promise<void>;
@@ -21,7 +23,8 @@ declare global {
 
 let foregroundMessageUnsubscribe: (() => void) | null = null;
 let registrationSubscription: (() => void) | null = null;
-let activeAuthUserId: string | null = null;
+let unregistrationSubscription: (() => void) | null = null;
+let activeRegistrationKey: string | null = null;
 let pendingFidResolve: ((fid: string) => void) | null = null;
 let pendingFidReject: ((error: Error) => void) | null = null;
 let pendingFidTimer: number | null = null;
@@ -41,6 +44,9 @@ async function getFirebaseMessaging(): Promise<RivoMessagingClient> {
       || !config.appId || config.appId.startsWith("REPLACE_")
       || !vapidKey || vapidKey.startsWith("REPLACE_")) {
     throw new Error("Firebase Web Messaging is not configured. Add the Firebase Web App config and VAPID public key.");
+  }
+  if (client.projectId !== config.projectId) {
+    throw new Error("Firebase Messaging initialized with a different project than the configured Vendor Portal.");
   }
   return client;
 }
@@ -62,6 +68,21 @@ async function persistFid(fid: string, appId: RivoWebAppId, authUserId: string):
   localStorage.setItem(`rivo-fcm-fid-${appId}`, fid);
 }
 
+async function removeFid(fid: string, appId: RivoWebAppId): Promise<void> {
+  const { error } = await supabase.rpc("unregister_push_device_token", {
+    p_app_id: appId,
+    p_token: fid,
+  });
+  if (error) {
+    console.warn("RivoCity could not remove an unregistered Firebase installation:", error.message);
+    return;
+  }
+
+  if (localStorage.getItem(`rivo-fcm-fid-${appId}`) === fid) {
+    localStorage.removeItem(`rivo-fcm-fid-${appId}`);
+  }
+}
+
 export function registerWebPushForCurrentUser(appId: RivoWebAppId): Promise<boolean> {
   if (registrationPromise) return registrationPromise;
   registrationPromise = performWebPushRegistration(appId).finally(() => {
@@ -80,6 +101,8 @@ async function performWebPushRegistration(appId: RivoWebAppId): Promise<boolean>
   if (sessionError) throw sessionError;
   if (!session?.user?.id) throw new Error("Sign in before enabling notifications.");
 
+  const authUserId = session.user.id;
+  const registrationKey = `${authUserId}:${appId}`;
   const messaging = await getFirebaseMessaging();
   let permission = Notification.permission;
   if (permission !== "granted") permission = await Notification.requestPermission();
@@ -95,15 +118,17 @@ async function performWebPushRegistration(appId: RivoWebAppId): Promise<boolean>
       pendingFidResolve = null;
       pendingFidReject = null;
       pendingFidTimer = null;
-      reject(new Error("Firebase did not return a registration ID. Check the VAPID key and browser support."));
-    }, 15000);
+      reject(new Error("Firebase registration did not return an installation ID within 20 seconds. Check Firebase project/VAPID configuration and browser network errors."));
+    }, 20000);
   });
 
-  if (activeAuthUserId !== session.user.id) {
+  if (activeRegistrationKey !== registrationKey) {
     registrationSubscription?.();
-    activeAuthUserId = session.user.id;
+    unregistrationSubscription?.();
+    activeRegistrationKey = registrationKey;
+
     registrationSubscription = messaging.onRegistered((fid) => {
-      void persistFid(fid, appId, session.user.id).then(() => {
+      void persistFid(fid, appId, authUserId).then(() => {
         pendingFidResolve?.(fid);
         pendingFidResolve = null;
         pendingFidReject = null;
@@ -117,6 +142,10 @@ async function performWebPushRegistration(appId: RivoWebAppId): Promise<boolean>
         if (pendingFidTimer !== null) window.clearTimeout(pendingFidTimer);
         pendingFidTimer = null;
       });
+    });
+
+    unregistrationSubscription = messaging.onUnregistered((fid) => {
+      void removeFid(fid, appId);
     });
   }
 
@@ -161,20 +190,16 @@ async function performWebPushRegistration(appId: RivoWebAppId): Promise<boolean>
 export async function unregisterWebPushForCurrentUser(appId: RivoWebAppId): Promise<void> {
   if (typeof window === "undefined" || !("localStorage" in window)) return;
   const fid = localStorage.getItem(`rivo-fcm-fid-${appId}`);
-  if (fid) {
-    const { error } = await supabase.rpc("unregister_push_device_token", {
-      p_app_id: appId,
-      p_token: fid,
-    });
-    if (error) throw error;
-  }
-
   const messaging = await getFirebaseMessaging();
+
   await messaging.unregister();
-  if (fid) localStorage.removeItem(`rivo-fcm-fid-${appId}`);
+  if (fid) await removeFid(fid, appId);
+
   foregroundMessageUnsubscribe?.();
   foregroundMessageUnsubscribe = null;
   registrationSubscription?.();
   registrationSubscription = null;
-  activeAuthUserId = null;
+  unregistrationSubscription?.();
+  unregistrationSubscription = null;
+  activeRegistrationKey = null;
 }
