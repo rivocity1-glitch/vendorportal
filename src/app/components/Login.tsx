@@ -42,7 +42,7 @@ export function Login({ onLogin, onNavigateToRegister }: LoginProps) {
     try {
       // Clear previous local storage session
       localStorage.removeItem("rivo_vendor_session");
-      await supabase.auth.signOut();
+      await supabase.auth.signOut({ scope: "local" });
 
       let authUser: { id: string; email?: string } | null = null;
 
@@ -84,26 +84,26 @@ export function Login({ onLogin, onNavigateToRegister }: LoginProps) {
         .maybeSingle();
 
       if (vendorError || !vendorMeta) {
-        await supabase.auth.signOut();
+        await supabase.auth.signOut({ scope: "local" });
         throw new Error("Vendor account record not found. Please contact support.");
       }
 
       const formattedStatus = vendorMeta.status.toLowerCase();
 
       if (formattedStatus === "pending") {
-        await supabase.auth.signOut();
+        await supabase.auth.signOut({ scope: "local" });
         setError("Your account application is currently pending approval.");
         return;
       }
 
       if (formattedStatus === "suspended") {
-        await supabase.auth.signOut();
+        await supabase.auth.signOut({ scope: "local" });
         setError("Your vendor account has been suspended.");
         return;
       }
 
       if (formattedStatus !== "approved") {
-        await supabase.auth.signOut();
+        await supabase.auth.signOut({ scope: "local" });
         setError("Access denied. Please contact vendor support.");
         return;
       }
