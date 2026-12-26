@@ -149,7 +149,7 @@ export default function App() {
         setIsLoggedIn(true);
       } else {
         localStorage.removeItem("rivo_vendor_session");
-        await supabase.auth.signOut();
+        await supabase.auth.signOut({ scope: "local" });
         setIsLoggedIn(false);
         setActiveVendor(null);
         setCurrentPage("login");
@@ -213,7 +213,7 @@ export default function App() {
       console.warn("Vendor push-token cleanup failed:", error);
     }
     localStorage.removeItem("rivo_vendor_session");
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
     setIsLoggedIn(false);
     setActiveVendor(null);
     setCurrentPage("login");
