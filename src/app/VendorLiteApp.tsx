@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, X, Clock3, IndianRupee, PackageCheck, RefreshCw, LogOut, Store, Download, Smartphone } from "lucide-react";
 import { Login } from "./components/Login";
 import { supabase } from "../lib/supabase";
+import { PushNotificationButton } from "./components/PushNotificationButton";
+import { registerWebPushForCurrentUser, unregisterWebPushForCurrentUser } from "../lib/webPushNotifications";
 
 type LiteOrder = {
   delivered_at: string;
@@ -98,6 +100,13 @@ export default function VendorLiteApp() {
     return () => { alive = false; window.clearInterval(timer); subscription.unsubscribe(); };
   }, [loadData]);
 
+  useEffect(() => {
+    if (!vendor || typeof Notification === "undefined" || Notification.permission !== "granted") return;
+    void registerWebPushForCurrentUser("vendor").catch((pushError) => {
+      console.warn("Vendor Lite Web Push registration failed:", pushError);
+    });
+  }, [vendor?.id]);
+
   const metrics = useMemo(() => {
     const delivered = orders.filter(order => order.order_status.toLowerCase() === "delivered");
     const today = new Date().toLocaleDateString("en-CA");
@@ -164,7 +173,12 @@ export default function VendorLiteApp() {
   };
 
   const signOut = async () => {
-    await supabase.auth.signOut();
+    try {
+      await unregisterWebPushForCurrentUser("vendor");
+    } catch (pushCleanupError) {
+      console.warn("Vendor Lite push-token cleanup failed:", pushCleanupError);
+    }
+    await supabase.auth.signOut({ scope: "local" });
     localStorage.removeItem("rivo_vendor_session");
     setVendor(null);
     setOrders([]);
@@ -223,6 +237,7 @@ export default function VendorLiteApp() {
       </section>
       <p className="flex items-center justify-center gap-1 text-center text-[11px] text-slate-400"><Smartphone size={13}/> Refreshes automatically every 30 seconds</p>
     </div>
+    <PushNotificationButton appId="vendor" />
   </main>;
 }
 
