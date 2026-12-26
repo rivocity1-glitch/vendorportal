@@ -366,7 +366,7 @@ export default function App() {
       vendorMeta={activeVendor}
     >
       {renderPage()}
-      <PushNotificationButton appId="vendor" />
+      <PushNotificationButton appId="vendor" className="fixed bottom-20 right-4 z-[120]" />
       <FloatingSupport onNavigate={handleNavigate} />
     </Layout>
   );
