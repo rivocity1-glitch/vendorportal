@@ -21,6 +21,8 @@ import { supabase } from "../lib/supabase";
 import Subscriptions from "./components/pages/subscriptions";
 import SmartImport from "./components/pages/SmartImport";
 import { FloatingSupport } from "./components/FloatingSupport";
+import { PushNotificationButton } from "./components/PushNotificationButton";
+import { registerWebPushForCurrentUser, unregisterWebPushForCurrentUser } from "../lib/webPushNotifications";
 
 // Legal & Info Page Imports
 import { VendorTerms } from "./components/legal/VendorTerms";
@@ -187,6 +189,13 @@ export default function App() {
     return () => subscription.unsubscribe();
   }, []);
 
+  useEffect(() => {
+    if (!isLoggedIn || typeof Notification === "undefined" || Notification.permission !== "granted") return;
+    void registerWebPushForCurrentUser("vendor").catch((error) => {
+      console.warn("Vendor Web Push token registration failed:", error);
+    });
+  }, [isLoggedIn]);
+
   const handleLoginSuccess = () => {
     checkActiveSession();
     setIsLoggedIn(true);
@@ -198,6 +207,11 @@ export default function App() {
   };
 
   const handleLogout = async () => {
+    try {
+      await unregisterWebPushForCurrentUser("vendor");
+    } catch (error) {
+      console.warn("Vendor push-token cleanup failed:", error);
+    }
     localStorage.removeItem("rivo_vendor_session");
     await supabase.auth.signOut();
     setIsLoggedIn(false);
@@ -352,6 +366,7 @@ export default function App() {
       vendorMeta={activeVendor}
     >
       {renderPage()}
+      <PushNotificationButton appId="vendor" />
       <FloatingSupport onNavigate={handleNavigate} />
     </Layout>
   );

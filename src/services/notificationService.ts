@@ -2,7 +2,7 @@
 import { supabase } from "../lib/supabase";
 
 export interface CreateNotificationInput {
-    userType: "customer" | "vendor" | "rider" | "admin";
+    userType: "customer" | "vendor" | "rider" | "admin" | "picker";
     userId: string;
     title: string;
     message: string;
