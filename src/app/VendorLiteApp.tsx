@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, X, Clock3, IndianRupee, PackageCheck, RefreshCw, LogOut, Store, Download, Smartphone } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Bell, Check, X, Clock3, IndianRupee, PackageCheck, RefreshCw, LogOut, Store, Download, Smartphone, CheckCheck } from "lucide-react";
 import { Login } from "./components/Login";
 import { supabase } from "../lib/supabase";
 import { PushNotificationButton } from "./components/PushNotificationButton";
@@ -19,9 +19,45 @@ type LiteOrder = {
 
 type VendorInfo = { id: string; shop_name: string | null; status: string };
 
+type LiteNotification = {
+  id: string;
+  title: string;
+  message: string;
+  type: string;
+  priority: string | null;
+  is_read: boolean;
+  created_at: string;
+};
+
+function playOrderAlertChime() {
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    osc.frequency.setValueAtTime(1174.66, ctx.currentTime + 0.14);
+    gain.gain.setValueAtTime(0.001, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.46);
+    osc.onended = () => { void ctx.close(); };
+  } catch {
+    // Browser autoplay policies may block sound before user interaction.
+  }
+}
+
 export default function VendorLiteApp() {
   const [vendor, setVendor] = useState<VendorInfo | null>(null);
   const [orders, setOrders] = useState<LiteOrder[]>([]);
+  const [notifications, setNotifications] = useState<LiteNotification[]>([]);
+  const [showInbox, setShowInbox] = useState(false);
+  const seenNotifIdsRef = useRef<Set<string> | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyOrder, setBusyOrder] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -76,6 +112,26 @@ export default function VendorLiteApp() {
         });
       }
       setOrders(rows.map(row => ({ ...row, items: grouped.get(row.id) || [] })) as LiteOrder[]);
+
+      const { data: notifRows, error: notifError } = await supabase
+        .from("notifications")
+        .select("id, title, message, type, priority, is_read, created_at")
+        .eq("recipient_type", "vendor")
+        .eq("recipient_id", vendorRow.id)
+        .is("deleted_at", null)
+        .order("created_at", { ascending: false })
+        .limit(30);
+      if (!notifError) {
+        const nextNotifs = (notifRows || []) as LiteNotification[];
+        if (seenNotifIdsRef.current !== null) {
+          const hasNewOrderAlert = nextNotifs.some(
+            item => !item.is_read && item.type === "order" && !seenNotifIdsRef.current!.has(item.id)
+          );
+          if (hasNewOrderAlert) playOrderAlertChime();
+        }
+        seenNotifIdsRef.current = new Set(nextNotifs.map(item => item.id));
+        setNotifications(nextNotifs);
+      }
     } catch (err: any) {
       setError(err?.message || "Unable to load vendor information.");
       setVendor(null);
@@ -95,7 +151,7 @@ export default function VendorLiteApp() {
     const timer = window.setInterval(() => { void loadData(false); }, 30000);
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") window.setTimeout(() => { void loadData(); }, 0);
-      if (event === "SIGNED_OUT") { setVendor(null); setOrders([]); setLoading(false); }
+      if (event === "SIGNED_OUT") { setVendor(null); setOrders([]); setNotifications([]); seenNotifIdsRef.current = null; setLoading(false); }
     });
     return () => { alive = false; window.clearInterval(timer); subscription.unsubscribe(); };
   }, [loadData]);
@@ -172,6 +228,36 @@ export default function VendorLiteApp() {
     setInstallPrompt(null);
   };
 
+  const unreadCount = useMemo(
+    () => notifications.filter(item => !item.is_read).length,
+    [notifications]
+  );
+
+  const markNotificationRead = async (id: string) => {
+    if (!vendor) return;
+    setNotifications(prev => prev.map(item => item.id === id ? { ...item, is_read: true } : item));
+    const { error: updateErr } = await supabase
+      .from("notifications")
+      .update({ is_read: true })
+      .eq("id", id)
+      .eq("recipient_type", "vendor")
+      .eq("recipient_id", vendor.id);
+    if (updateErr) void loadData(false);
+  };
+
+  const markAllNotificationsRead = async () => {
+    if (!vendor || unreadCount === 0) return;
+    setNotifications(prev => prev.map(item => ({ ...item, is_read: true })));
+    const { error: updateErr } = await supabase
+      .from("notifications")
+      .update({ is_read: true })
+      .eq("recipient_type", "vendor")
+      .eq("recipient_id", vendor.id)
+      .eq("is_read", false)
+      .is("deleted_at", null);
+    if (updateErr) void loadData(false);
+  };
+
   const signOut = async () => {
     try {
       await unregisterWebPushForCurrentUser("vendor");
@@ -182,6 +268,8 @@ export default function VendorLiteApp() {
     localStorage.removeItem("rivo_vendor_session");
     setVendor(null);
     setOrders([]);
+    setNotifications([]);
+    seenNotifIdsRef.current = null;
   };
 
   if (!vendor) {
@@ -204,6 +292,18 @@ export default function VendorLiteApp() {
       <div className="mx-auto flex max-w-xl items-center justify-between gap-3">
         <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-widest text-emerald-600">RivoCity</p><h1 className="truncate text-lg font-bold">Vendor Lite</h1><p className="truncate text-xs text-slate-500">{vendor.shop_name || "Your store"}</p></div>
         <div className="flex shrink-0 items-center gap-2">
+          <button
+            onClick={() => setShowInbox(current => !current)}
+            className="relative rounded-xl border border-slate-200 p-2"
+            aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ""}`}
+          >
+            <Bell size={18}/>
+            {unreadCount > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
+                {unreadCount > 9 ? "9+" : unreadCount}
+              </span>
+            )}
+          </button>
           {installPrompt && <button onClick={install} className="rounded-xl bg-emerald-50 p-2 text-emerald-700" aria-label="Install app"><Download size={18}/></button>}
           <button onClick={() => void loadData()} className="rounded-xl border border-slate-200 p-2" aria-label="Refresh"><RefreshCw size={18}/></button>
           <button onClick={signOut} className="rounded-xl border border-slate-200 p-2" aria-label="Sign out"><LogOut size={18}/></button>
@@ -211,6 +311,44 @@ export default function VendorLiteApp() {
       </div>
     </header>
     <div className="mx-auto max-w-xl space-y-4 px-4 pt-4">
+      {showInbox && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm" aria-label="Notifications inbox">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h2 className="font-bold text-slate-900">Notifications</h2>
+            <div className="flex items-center gap-2">
+              {unreadCount > 0 && (
+                <button
+                  onClick={() => void markAllNotificationsRead()}
+                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700"
+                >
+                  <CheckCheck size={13}/> Mark all read
+                </button>
+              )}
+              <button onClick={() => setShowInbox(false)} className="rounded-lg p-1 text-slate-500" aria-label="Close notifications"><X size={16}/></button>
+            </div>
+          </div>
+          {notifications.length === 0 ? (
+            <p className="py-4 text-center text-xs text-slate-500">No notifications yet.</p>
+          ) : (
+            <div className="max-h-64 space-y-2 overflow-y-auto">
+              {notifications.map(item => (
+                <button
+                  key={item.id}
+                  onClick={() => { if (!item.is_read) void markNotificationRead(item.id); }}
+                  className={`w-full rounded-xl border p-2.5 text-left transition ${item.is_read ? "border-slate-100 bg-white text-slate-600" : "border-emerald-200 bg-emerald-50/70 text-slate-900"}`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-xs font-bold">{item.title}</p>
+                    {!item.is_read && <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-emerald-500" />}
+                  </div>
+                  <p className="mt-0.5 text-xs">{item.message}</p>
+                  <p className="mt-1 text-[10px] text-slate-400">{new Date(item.created_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</p>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
       {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
       <section className="grid grid-cols-2 gap-3">
         <Metric label="Today's earnings" value={`₹${metrics.todayEarnings.toLocaleString("en-IN")}`} icon={<IndianRupee size={17}/>} />

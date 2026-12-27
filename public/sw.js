@@ -47,11 +47,14 @@ try {
         ? data.notification_id
         : undefined;
 
+      const isHighPriority = data.priority === "high";
       self.registration.showNotification(data.title || "RivoCity", {
         body: data.body || "You have a new notification.",
         icon: "/pwa-icon.svg",
         badge: "/pwa-icon.svg",
         tag: notificationTag,
+        requireInteraction: isHighPriority,
+        silent: false,
         data: { action_url: data.action_url || "/" }
       });
     });
