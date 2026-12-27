@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Login } from "./components/Login";
+import { ResetPassword } from "./components/ResetPassword";
 import { Register } from "./components/pages/Register";
 import { Layout } from "./components/Layout";
 import { Dashboard } from "./components/pages/Dashboard";
@@ -36,6 +37,7 @@ import { VendorAbout } from "./components/legal/VendorAbout";
 type Page =
   | "login"
   | "register"
+  | "reset-password"
   | "dashboard"
   | "orders"
   | "invoices"
@@ -71,7 +73,14 @@ export default function App() {
   const hasSavedToken =
     !!localStorage.getItem("rivo_vendor_session");
 
+  const isRecoveryRoute = () =>
+    window.location.pathname === "/reset-password" ||
+    window.location.hash.includes("type=recovery");
+
   const getInitialPage = (): Page => {
+    if (isRecoveryRoute()) {
+      return "reset-password";
+    }
     const params = new URLSearchParams(window.location.search);
     const view = params.get("view");
 
@@ -83,8 +92,9 @@ export default function App() {
   };
 
   const [isLoggedIn, setIsLoggedIn] = useState<boolean>(hasSavedToken);
-  const [isValidating, setIsValidating] = useState<boolean>(true);
+  const [isValidating, setIsValidating] = useState<boolean>(() => !isRecoveryRoute());
   const [currentPage, setCurrentPage] = useState<Page>(getInitialPage());
+  const [startLoginInForgotMode, setStartLoginInForgotMode] = useState(false);
   const [pageParams, setPageParams] = useState<any>(null);
   const [isDark, setIsDark] = useState(false);
   const [activeVendor, setActiveVendor] = useState<VendorMetaState | null>(null);
@@ -171,10 +181,23 @@ export default function App() {
   };
 
   useEffect(() => {
-    checkActiveSession();
+    if (isRecoveryRoute()) {
+      setCurrentPage("reset-password");
+      setIsValidating(false);
+    } else {
+      checkActiveSession();
+    }
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event) => {
+        if (event === "PASSWORD_RECOVERY") {
+          setCurrentPage("reset-password");
+          setIsValidating(false);
+          return;
+        }
+        if (isRecoveryRoute()) {
+          return;
+        }
         if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
           // Defer Supabase calls until after the auth callback releases its internal lock.
           window.setTimeout(() => { void checkActiveSession(); }, 0);
@@ -239,11 +262,31 @@ export default function App() {
     );
   }
 
+  if (currentPage === "reset-password") {
+    return (
+      <ResetPassword
+        onComplete={() => {
+          setStartLoginInForgotMode(false);
+          setIsLoggedIn(false);
+          setCurrentPage("login");
+          window.history.replaceState({}, "", "/");
+        }}
+        onRequestNewLink={() => {
+          setStartLoginInForgotMode(true);
+          setIsLoggedIn(false);
+          setCurrentPage("login");
+          window.history.replaceState({}, "", "/");
+        }}
+      />
+    );
+  }
+
   if (!isLoggedIn) {
     if (currentPage === "register") {
       return (
         <Register
           onNavigateToLogin={() => {
+            setStartLoginInForgotMode(false);
             setCurrentPage("login");
             window.history.replaceState({}, "", window.location.pathname);
           }}
@@ -253,8 +296,10 @@ export default function App() {
 
     return (
       <Login
+        initialForgotMode={startLoginInForgotMode}
         onLogin={handleLoginSuccess}
         onNavigateToRegister={() => {
+          setStartLoginInForgotMode(false);
           setCurrentPage("register");
           const url = `${window.location.pathname}?view=register`;
           window.history.replaceState({}, "", url);
@@ -366,7 +411,7 @@ export default function App() {
       vendorMeta={activeVendor}
     >
       {renderPage()}
-      <PushNotificationButton appId="vendor" />
+      <PushNotificationButton appId="vendor" className="fixed bottom-20 right-4 z-[120]" />
       <FloatingSupport onNavigate={handleNavigate} />
     </Layout>
   );

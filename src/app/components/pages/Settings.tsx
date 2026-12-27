@@ -25,6 +25,7 @@ import {
   ChevronDown
 } from "lucide-react";
 import { supabase } from "../../../lib/supabase";
+import { unregisterWebPushForCurrentUser } from "../../../lib/webPushNotifications";
 
 interface AccountState {
   vendor_id: string;
@@ -258,11 +259,16 @@ export function Settings({ isDark, onToggleTheme, onNavigate }: SettingsProps) {
 
   const handleSignOut = async () => {
     try {
-      await supabase.auth.signOut();
+      await unregisterWebPushForCurrentUser("vendor");
+    } catch (pushCleanupError) {
+      console.warn("Vendor push-token cleanup failed:", pushCleanupError);
+    }
+    try {
+      await supabase.auth.signOut({ scope: "local" });
     } catch (err) {
       console.error("Sign out process error:", err);
     } finally {
-      localStorage.clear();
+      localStorage.removeItem("rivo_vendor_session");
       sessionStorage.clear();
       window.location.href = "/login";
     }

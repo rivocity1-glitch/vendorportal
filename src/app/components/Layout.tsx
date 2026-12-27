@@ -5,6 +5,7 @@ import {
   ChevronRight, Moon, Sun, LogOut
 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
+import { unregisterWebPushForCurrentUser } from "../../lib/webPushNotifications";
 import { notificationService } from "../../services/notificationService";
 import { notificationSync } from "../../lib/notificationSync";
 import { updateStoreOperations } from "../../services/vendorService";
@@ -264,11 +265,16 @@ export function Layout({ currentPage, onNavigate, onLogout, isDark, onToggleThem
 
   const handleSignOut = async () => {
     try {
-      await supabase.auth.signOut();
+      await unregisterWebPushForCurrentUser("vendor");
+    } catch (pushCleanupError) {
+      console.warn("Vendor push-token cleanup failed:", pushCleanupError);
+    }
+    try {
+      await supabase.auth.signOut({ scope: "local" });
     } catch (err) {
       console.error("Sign out error:", err);
     } finally {
-      localStorage.clear();
+      localStorage.removeItem("rivo_vendor_session");
       sessionStorage.clear();
       onLogout();
       window.location.href = "/login";

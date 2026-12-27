@@ -8,7 +8,10 @@ import "./i18n";
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    void navigator.serviceWorker.register("/sw.js").catch(error => console.warn("PWA service worker registration failed:", error));
+    void navigator.serviceWorker
+      .register("/sw.js", { updateViaCache: "none" })
+      .then((registration) => registration.update())
+      .catch(error => console.warn("PWA service worker registration failed:", error));
   });
 }
 

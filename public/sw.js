@@ -43,11 +43,15 @@ try {
 
     firebase.messaging().onBackgroundMessage((payload) => {
       const data = payload?.data || {};
+      const notificationTag = typeof data.notification_id === "string" && data.notification_id
+        ? data.notification_id
+        : undefined;
 
       self.registration.showNotification(data.title || "RivoCity", {
         body: data.body || "You have a new notification.",
         icon: "/pwa-icon.svg",
         badge: "/pwa-icon.svg",
+        tag: notificationTag,
         data: { action_url: data.action_url || "/" }
       });
     });
@@ -71,7 +75,7 @@ self.addEventListener("activate", event => {
     caches.keys().then(keys =>
       Promise.all(
         keys
-          .filter(key => key !== CACHE_NAME)
+          .filter(key => key.startsWith("rivocity-vendor-lite-") && key !== CACHE_NAME)
           .map(key => caches.delete(key))
       )
     )

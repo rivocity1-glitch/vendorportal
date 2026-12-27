@@ -6,18 +6,27 @@ import { VendorTerms } from "./legal/VendorTerms";
 interface LoginProps {
   onLogin: () => void;
   onNavigateToRegister: () => void;
+  initialForgotMode?: boolean;
 }
 
-export function Login({ onLogin, onNavigateToRegister }: LoginProps) {
+export function Login({ onLogin, onNavigateToRegister, initialForgotMode = false }: LoginProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [shopCode, setShopCode] = useState("");
   const [password, setPassword] = useState("");
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotCooldown, setForgotCooldown] = useState(0);
   const [rememberMe, setRememberMe] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [forgotMode, setForgotMode] = useState(false);
+  const [forgotMode, setForgotMode] = useState(initialForgotMode);
   const [error, setError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
   const [showTermsModal, setShowTermsModal] = useState(false);
+
+  useEffect(() => {
+    if (forgotCooldown <= 0) return;
+    const timer = window.setTimeout(() => setForgotCooldown((prev) => prev - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [forgotCooldown]);
 
   useEffect(() => {
     const savedShopCode = localStorage.getItem("rivo_remembered_shop_code");
@@ -136,16 +145,17 @@ export function Login({ onLogin, onNavigateToRegister }: LoginProps) {
     }
   };
 
-  const handleForgot = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const handleForgot = async (e?: React.FormEvent<HTMLFormElement>) => {
+    e?.preventDefault();
     setError("");
     setSuccessMsg("");
 
-    const formData = new FormData(e.currentTarget);
-    const emailInput = (formData.get("forgotEmail") as string)?.trim().toLowerCase();
+    if (loading || forgotCooldown > 0) return;
 
-    if (!emailInput) {
-      setError("Please provide a valid email address.");
+    const emailInput = forgotEmail.trim().toLowerCase();
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailInput)) {
+      setError("Please enter a valid registered email address. If you normally sign in with a Shop Code, enter the email linked to your store.");
       return;
     }
 
@@ -154,9 +164,16 @@ export function Login({ onLogin, onNavigateToRegister }: LoginProps) {
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(emailInput, {
         redirectTo: `${window.location.origin}/reset-password`,
       });
-      if (resetError) throw resetError;
+      if (resetError && /rate limit|too many/i.test(resetError.message)) {
+        throw new Error("Too many requests. Please wait a minute before trying again.");
+      }
+      if (resetError && /failed to fetch|network/i.test(resetError.message)) {
+        throw new Error("Network error. Please check your connection and try again.");
+      }
 
-      setSuccessMsg("Password reset instructions have been sent to your email.");
+      // Generic non-enumerating confirmation message.
+      setSuccessMsg("If an account exists for these details, you'll receive a password reset email.");
+      setForgotCooldown(60);
     } catch (err: any) {
       setError(err.message || "Failed to send password reset email.");
     } finally {
@@ -195,22 +212,27 @@ export function Login({ onLogin, onNavigateToRegister }: LoginProps) {
           {forgotMode ? (
             <div className="space-y-5">
               <div>
-                <h2 className="text-lg font-bold text-slate-900">Reset Password</h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Enter your registered account email to receive instructions.
+                <h2 className="text-lg font-bold text-slate-900">Forgot Password</h2>
+                <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                  Enter your registered email address. We'll send you a secure link to reset your password.
+                  (If you usually log in with a Shop Code, enter the email linked to your store.)
                 </p>
               </div>
 
               <form onSubmit={handleForgot} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Email Address
+                  <label htmlFor="vendor-forgot-email" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Registered Email Address
                   </label>
                   <input
+                    id="vendor-forgot-email"
                     name="forgotEmail"
                     type="email"
+                    autoComplete="email"
                     required
                     disabled={loading}
+                    value={forgotEmail}
+                    onChange={(e) => setForgotEmail(e.target.value)}
                     placeholder="owner@store.com"
                     className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-white text-sm focus:outline-none focus:border-[#2ECC71] focus:ring-2 focus:ring-[#2ECC71]/10 transition disabled:opacity-50"
                   />
@@ -218,11 +240,11 @@ export function Login({ onLogin, onNavigateToRegister }: LoginProps) {
 
                 <button
                   type="submit"
-                  disabled={loading}
+                  disabled={loading || forgotCooldown > 0}
                   className="w-full h-10 rounded-lg bg-[#2ECC71] hover:bg-[#27AE60] text-white font-medium text-sm transition disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
                 >
                   {loading && <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />}
-                  Send Reset Link
+                  {forgotCooldown > 0 ? `Resend in ${forgotCooldown}s` : "Send Reset Link"}
                 </button>
 
                 <button
