@@ -8,11 +8,38 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const ALLOWED_DESTINATIONS = new Set(["/vendor/verification"]);
 const HANDOFF_TTL_SECONDS = 120;
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+const DEFAULT_ALLOWED_ORIGINS = [
+  "https://vendor.rivocity.com",
+  "https://rivocity.com",
+];
+
+function getAllowedOrigins(): Set<string> {
+  const configured = (Deno.env.get("ALLOWED_ORIGINS") ?? "")
+    .split(",")
+    .map((o) => o.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
+  return new Set([...DEFAULT_ALLOWED_ORIGINS, ...configured]);
+}
+
+function resolveCorsHeaders(req: Request): { headers: Record<string, string>; originAllowed: boolean } {
+  const origin = req.headers.get("Origin")?.trim().replace(/\/+$/, "") ?? "";
+  const allowedOrigins = getAllowedOrigins();
+  const baseHeaders: Record<string, string> = {
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+  if (!origin) {
+    return { headers: baseHeaders, originAllowed: true };
+  }
+  if (!allowedOrigins.has(origin)) {
+    return { headers: baseHeaders, originAllowed: false };
+  }
+  return {
+    headers: { ...baseHeaders, "Access-Control-Allow-Origin": origin },
+    originAllowed: true,
+  };
+}
 
 async function sha256Hex(input: string): Promise<string> {
   const bytes = new TextEncoder().encode(input);
@@ -31,6 +58,13 @@ function randomCode(): string {
 }
 
 Deno.serve(async (req: Request) => {
+  const { headers: corsHeaders, originAllowed } = resolveCorsHeaders(req);
+  if (!originAllowed) {
+    return new Response(JSON.stringify({ error: "Origin not allowed" }), {
+      status: 403,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
