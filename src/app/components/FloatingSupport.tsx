@@ -10,7 +10,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 
-type Page = "contact";
+type Page = "contact" | "help";
 
 interface FloatingSupportProps {
   onNavigate: (page: Page) => void;
@@ -22,6 +22,11 @@ export function FloatingSupport({ onNavigate }: FloatingSupportProps) {
   const goToContact = () => {
     setOpen(false);
     onNavigate("contact");
+  };
+
+  const goToHelp = () => {
+    setOpen(false);
+    onNavigate("help");
   };
 
   return (
@@ -41,7 +46,7 @@ export function FloatingSupport({ onNavigate }: FloatingSupportProps) {
           <div className="space-y-1 p-2">
             <button
               type="button"
-              onClick={goToContact}
+              onClick={goToHelp}
               className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors hover:bg-muted"
             >
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400">
@@ -49,14 +54,14 @@ export function FloatingSupport({ onNavigate }: FloatingSupportProps) {
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-semibold text-foreground">Send Feedback</span>
-                <span className="block text-[11px] text-muted-foreground">Rate your experience</span>
+                <span className="block text-[11px] text-muted-foreground">Share a suggestion via ticket</span>
               </span>
               <ChevronRight className="h-4 w-4 text-muted-foreground" />
             </button>
 
             <button
               type="button"
-              onClick={goToContact}
+              onClick={goToHelp}
               className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors hover:bg-muted"
             >
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-400">
@@ -64,22 +69,22 @@ export function FloatingSupport({ onNavigate }: FloatingSupportProps) {
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-semibold text-foreground">Report a Problem</span>
-                <span className="block text-[11px] text-muted-foreground">Tell us what went wrong</span>
+                <span className="block text-[11px] text-muted-foreground">Open a support ticket</span>
               </span>
               <ChevronRight className="h-4 w-4 text-muted-foreground" />
             </button>
 
             <button
               type="button"
-              onClick={goToContact}
+              onClick={goToHelp}
               className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors hover:bg-muted"
             >
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
                 <Ticket className="h-4 w-4" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold text-foreground">Support & Tickets</span>
-                <span className="block text-[11px] text-muted-foreground">View help and contact options</span>
+                <span className="block text-sm font-semibold text-foreground">Help Center & Tickets</span>
+                <span className="block text-[11px] text-muted-foreground">Browse guides & track replies</span>
               </span>
               <ChevronRight className="h-4 w-4 text-muted-foreground" />
             </button>

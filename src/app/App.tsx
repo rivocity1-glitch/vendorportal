@@ -18,6 +18,7 @@ import { Notifications } from "./components/pages/Notifications";
 import StoreManagement from "./components/pages/StoreManagement";
 import { Profile } from "./components/pages/Profile";
 import { Settings } from "./components/pages/Settings";
+import { HelpCenter } from "./components/pages/HelpCenter";
 import { supabase } from "../lib/supabase";
 import Subscriptions from "./components/pages/subscriptions";
 import SmartImport from "./components/pages/SmartImport";
@@ -55,6 +56,7 @@ type Page =
   | "store"
   | "profile"
   | "settings"
+  | "help"
   | "terms"
   | "privacy"
   | "refund-policy"
@@ -209,7 +211,18 @@ export default function App() {
       }
     );
 
-    return () => subscription.unsubscribe();
+    const handleOpenHelpEvent = (event: Event) => {
+      const customEvent = event as CustomEvent<{ category?: string }>;
+      setCurrentPage("help");
+      setPageParams(customEvent.detail?.category ? { category: customEvent.detail.category } : null);
+      window.history.replaceState({}, "", window.location.pathname);
+    };
+
+    window.addEventListener("rivo-open-help-center", handleOpenHelpEvent);
+    return () => {
+      subscription.unsubscribe();
+      window.removeEventListener("rivo-open-help-center", handleOpenHelpEvent);
+    };
   }, []);
 
   useEffect(() => {
@@ -357,6 +370,8 @@ export default function App() {
             onNavigate={handleNavigate}
           />
         );
+      case "help":
+        return <HelpCenter initialCategory={pageParams?.category ?? null} />;
       case "terms":
         return (
           <VendorTerms

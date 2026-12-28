@@ -174,6 +174,7 @@ export function Register({ onNavigateToLogin }: RegisterProps) {
   const [latitude, setLatitude] = useState<number | null>(null);
   const [longitude, setLongitude] = useState<number | null>(null);
   const [readableLocation, setReadableLocation] = useState("");
+  const [coordsStale, setCoordsStale] = useState(false);
 
   const [categories, setCategories] = useState<ProductCategory[]>([]);
   const [categoriesLoading, setCategoriesLoading] = useState(false);
@@ -269,12 +270,22 @@ export function Register({ onNavigateToLogin }: RegisterProps) {
     setLatitude(location.latitude);
     setLongitude(location.longitude);
     setReadableLocation(location.displayName);
+    setCoordsStale(false);
 
     setAddressLine1(location.addressLine1 || "");
     setAddressLine2(location.addressLine2 || "");
     setCity(location.city || "");
     setState(location.state || "");
     setPinCode(location.pinCode || "");
+  }
+
+  function markManualAddressEdit(setter: (value: string) => void) {
+    return (value: string) => {
+      setter(value);
+      if (latitude !== null && longitude !== null) {
+        setCoordsStale(true);
+      }
+    };
   }
 
   async function reverseGeocode(
@@ -605,6 +616,13 @@ export function Register({ onNavigateToLogin }: RegisterProps) {
     if (latitude === null || longitude === null) {
       setError(
         "Please pin the exact physical store location on the map before registering."
+      );
+      return false;
+    }
+
+    if (coordsStale) {
+      setError(
+        "You edited the address after pinning the map location. Please update the map pin or confirm that your current pin still matches your store."
       );
       return false;
     }
@@ -1354,33 +1372,60 @@ export function Register({ onNavigateToLogin }: RegisterProps) {
                 </div>
               )}
 
+              {coordsStale && latitude !== null && longitude !== null && (
+                <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <p className="font-bold">Address changed after map pinning</p>
+                    <p className="mt-0.5 text-amber-800">
+                      To prevent inaccurate delivery coordinates, update the map pin or confirm your current pin still marks the exact storefront.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setMapOpen(true)}
+                      className="rounded-lg bg-amber-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-amber-700"
+                    >
+                      Update Map Pin
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCoordsStale(false)}
+                      className="rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-[11px] font-bold text-amber-900 hover:bg-amber-100"
+                    >
+                      Confirm Current Pin Matches
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="mt-4 grid md:grid-cols-2 gap-4">
                 <Field
                   label="Address Line 1 *"
                   inputRef={addressRef}
                   value={addressLine1}
-                  onChange={setAddressLine1}
+                  onChange={markManualAddressEdit(setAddressLine1)}
                   placeholder="Shop / Building / Street"
                 />
 
                 <Field
                   label="Address Line 2"
                   value={addressLine2}
-                  onChange={setAddressLine2}
+                  onChange={markManualAddressEdit(setAddressLine2)}
                   placeholder="Area / Locality"
                 />
 
                 <Field
                   label="City *"
                   value={city}
-                  onChange={setCity}
+                  onChange={markManualAddressEdit(setCity)}
                   placeholder="City"
                 />
 
                 <Field
                   label="State *"
                   value={state}
-                  onChange={setState}
+                  onChange={markManualAddressEdit(setState)}
                   placeholder="State"
                 />
 
@@ -1388,7 +1433,7 @@ export function Register({ onNavigateToLogin }: RegisterProps) {
                   label="PIN Code *"
                   value={pinCode}
                   onChange={(value) =>
-                    setPinCode(
+                    markManualAddressEdit(setPinCode)(
                       value.replace(/\D/g, "").slice(0, 6)
                     )
                   }

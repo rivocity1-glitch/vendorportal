@@ -22,6 +22,7 @@ import {
   Sparkles
 } from "lucide-react";
 import { supabase } from "../../../lib/supabase";
+import { ContextualHelpButton } from "../ContextualHelpButton";
 
 interface StoreCategory {
   id: string;
@@ -480,6 +481,7 @@ export function Products({
         </div>
 
         <div className="flex gap-2">
+          <ContextualHelpButton context="products" />
           <button
             type="button"
             onClick={() =>

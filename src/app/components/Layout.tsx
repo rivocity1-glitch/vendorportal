@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import {
   LayoutDashboard, ShoppingBag, FileText, Package, Boxes, Tag, BarChart3, MonitorCheck,
   Wallet, CreditCard, Star, Bell, Store, User, Settings, Zap, Menu, X,
-  ChevronRight, Moon, Sun, LogOut
+  ChevronRight, Moon, Sun, LogOut, LifeBuoy
 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { unregisterWebPushForCurrentUser } from "../../lib/webPushNotifications";
@@ -14,7 +14,7 @@ type Page =
   | "dashboard" | "orders" | "invoices" | "products" | "add-product" | "inventory"
   | "offers" | "analytics" | "settlements" | "subscriptions"
   | "reviews" | "notifications"
-  | "store" | "profile" | "settings" | "register";
+  | "store" | "profile" | "settings" | "help" | "register";
 
 interface LayoutProps {
   currentPage: Page;
@@ -48,6 +48,7 @@ const navItems = [
   { id: "notifications", label: "Notifications", icon: Bell, hasBadge: true, badgeKey: "notifications", visible: true },
   { id: "store", label: "Store Management", icon: Store, visible: true },
   { id: "profile", label: "Profile", icon: User, visible: true },
+  { id: "help", label: "Help Center", icon: LifeBuoy, visible: true },
   { id: "settings", label: "Settings", icon: Settings, visible: true },
 ] as const;
 
@@ -296,6 +297,7 @@ export function Layout({ currentPage, onNavigate, onLogout, isDark, onToggleThem
     notifications: "Notifications",
     store: "Store Management",
     profile: "Profile",
+    help: "Help Center",
     settings: "Settings",
   };
 

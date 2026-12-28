@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { supabase } from "../../../lib/supabase";
+import { ContextualHelpButton } from "../ContextualHelpButton";
 import { 
   CreditCard, 
   Percent, 
@@ -581,9 +582,12 @@ export default function Subscriptions() {
       )}
 
       {/* HEADER SECTION */}
-      <div className="pb-3 border-b border-gray-200">
-        <h1 className="text-xl font-bold tracking-tight text-slate-900">Subscriptions</h1>
-        <p className="text-xs text-slate-500 mt-0.5">Manage your dynamic platform subscription architecture</p>
+      <div className="pb-3 border-b border-gray-200 flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-slate-900">Subscriptions</h1>
+          <p className="text-xs text-slate-500 mt-0.5">Manage your dynamic platform subscription architecture</p>
+        </div>
+        <ContextualHelpButton context="subscriptions" />
       </div>
 
       {/* RIVO PAYMENT INSTRUCTIONS - SHOWN DIRECTLY ON SUBSCRIPTIONS PAGE */}

@@ -42,6 +42,7 @@ import {
   StoreLocationPicker,
   ConfirmLocationPayload
 } from '../maps/StoreLocationPicker';
+import { ContextualHelpButton } from '../ContextualHelpButton';
 
 interface ProductCategory {
   id: string;
@@ -1609,21 +1610,24 @@ export default function StoreManagement() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleSaveAll}
-          disabled={isSavingAll}
-          className="h-10 px-5 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 text-white text-xs font-bold rounded-xl transition shadow-xs shadow-emerald-500/10 flex items-center gap-1.5 cursor-pointer"
-        >
-          {isSavingAll && (
-            <Loader2
-              size={14}
-              className="animate-spin"
-            />
-          )}
+        <div className="flex items-center gap-2">
+          <ContextualHelpButton context="store" />
+          <button
+            type="button"
+            onClick={handleSaveAll}
+            disabled={isSavingAll}
+            className="h-10 px-5 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 text-white text-xs font-bold rounded-xl transition shadow-xs shadow-emerald-500/10 flex items-center gap-1.5 cursor-pointer"
+          >
+            {isSavingAll && (
+              <Loader2
+                size={14}
+                className="animate-spin"
+              />
+            )}
 
-          Save All Changes
-        </button>
+            Save All Changes
+          </button>
+        </div>
       </div>
 
       <div className="space-y-8">

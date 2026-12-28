@@ -21,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import { supabase } from "../../../lib/supabase";
+import { ContextualHelpButton } from "../ContextualHelpButton";
 
 type TabType = "inventory" | "batches" | "history" | "analytics";
 type FilterType = "all" | "low" | "out" | "expired" | "7days" | "30days" | "dead";
@@ -624,13 +625,16 @@ export function Inventory() {
             Stock tracking, replenishment and inventory history
           </p>
         </div>
-        <button
-          onClick={refresh}
-          disabled={refreshing}
-          className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border bg-card text-sm font-semibold hover:bg-muted"
-        >
-          <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} /> Refresh
-        </button>
+        <div className="flex items-center gap-2">
+          <ContextualHelpButton context="inventory" />
+          <button
+            onClick={refresh}
+            disabled={refreshing}
+            className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border bg-card text-sm font-semibold hover:bg-muted"
+          >
+            <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} /> Refresh
+          </button>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-2 border-b pb-3">
