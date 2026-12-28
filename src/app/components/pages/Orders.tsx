@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { supabase } from "../../../lib/supabase";
 import { getLaneWorkers, getLanePickingTasks, LaneWorker, LanePickingTask } from "../../../services/laneWorkerService";
+import { ContextualHelpButton } from "../ContextualHelpButton";
 
 const statusColors: Record<
   string,
@@ -3062,6 +3063,7 @@ export function Orders() {
         </div>
 
         <div className="flex gap-2">
+          <ContextualHelpButton context="orders" />
           <button className="h-9 px-3 rounded-lg border border-border bg-card text-sm text-muted-foreground hover:text-foreground flex items-center gap-2">
             <Filter className="w-4 h-4" />
             Filter

@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { supabase } from "../../../lib/supabase";
 import { getPendingSettlement, getPaidSettlement } from '../../../utils/finance';
+import { ContextualHelpButton } from '../ContextualHelpButton';
 import { 
   Building,
   CheckCircle,
@@ -382,14 +383,17 @@ export function Settlements() {
           <p className="text-muted-foreground text-sm mt-1">Track and monitor earnings transfers, ledger audits, and billing updates</p>
         </div>
         
-        <button
-          onClick={handleRequestSettlement}
-          disabled={actionLoading || !isAfterDailyCutoff}
-          className="bg-[#10B981] hover:bg-[#059669] text-white disabled:bg-muted disabled:text-muted-foreground/60 px-5 py-2.5 rounded-xl font-bold text-sm shadow-sm transition flex items-center gap-2 justify-center disabled:cursor-not-allowed"
-        >
-          {actionLoading && <Loader2 size={16} className="animate-spin" />}
-          Prepare Daily Settlement
-        </button>
+        <div className="flex items-center gap-2">
+          <ContextualHelpButton context="settlements" />
+          <button
+            onClick={handleRequestSettlement}
+            disabled={actionLoading || !isAfterDailyCutoff}
+            className="bg-[#10B981] hover:bg-[#059669] text-white disabled:bg-muted disabled:text-muted-foreground/60 px-5 py-2.5 rounded-xl font-bold text-sm shadow-sm transition flex items-center gap-2 justify-center disabled:cursor-not-allowed"
+          >
+            {actionLoading && <Loader2 size={16} className="animate-spin" />}
+            Prepare Daily Settlement
+          </button>
+        </div>
       </div>
 
       {/* TOP SUMMARY CARDS */}

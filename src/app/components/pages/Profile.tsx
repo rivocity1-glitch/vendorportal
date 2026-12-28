@@ -6,9 +6,17 @@ import {
   ShieldAlert,
   Loader2,
   Trash2,
-  FileText
+  FileText,
+  MapPin,
+  AlertTriangle
 } from "lucide-react";
 import { supabase } from "../../../lib/supabase";
+import {
+  StoreLocationPicker,
+  ConfirmLocationPayload
+} from "../maps/StoreLocationPicker";
+import { BusinessVerificationCard } from "../BusinessVerificationCard";
+import { ContextualHelpButton } from "../ContextualHelpButton";
 
 interface ProfileState {
   vendor_id: string;
@@ -21,6 +29,17 @@ interface ProfileState {
   email_address: string;
   primary_phone: string;
   alternate_phone: string;
+  address_line1: string;
+  address_line2: string;
+  city: string;
+  state: string;
+  pin_code: string;
+  latitude: number | null;
+  longitude: number | null;
+  gst_number: string;
+  fssai_license: string;
+  drug_license: string;
+  drug_license_expiry: string;
   status: string;
   store_categories: string[];
   subscription_plan: string;
@@ -127,6 +146,8 @@ export function Profile() {
   const [savedMessage, setSavedMessage] = useState("");
   const [validationError, setValidationError] = useState("");
   const [, setAvailableCategories] = useState<StoreCategory[]>([]);
+  const [locationPickerOpen, setLocationPickerOpen] = useState(false);
+  const [coordsStale, setCoordsStale] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const bannerFileInputRef = useRef<HTMLInputElement>(null);
@@ -332,6 +353,23 @@ export function Profile() {
         avatar_url: profileExtended?.avatar_url || "",
         banner_urls: constructedBannerUrls,
         alternate_phone: "",
+        address_line1: profileExtended?.address_line1 || "",
+        address_line2: profileExtended?.address_line2 || "",
+        city: profileExtended?.city || "",
+        state: profileExtended?.state || "",
+        pin_code: profileExtended?.pin_code || "",
+        latitude:
+          profileExtended?.latitude !== null && profileExtended?.latitude !== undefined && Number.isFinite(Number(profileExtended.latitude))
+            ? Number(profileExtended.latitude)
+            : null,
+        longitude:
+          profileExtended?.longitude !== null && profileExtended?.longitude !== undefined && Number.isFinite(Number(profileExtended.longitude))
+            ? Number(profileExtended.longitude)
+            : null,
+        gst_number: profileExtended?.gst_number || "",
+        fssai_license: profileExtended?.fssai_license || "",
+        drug_license: profileExtended?.drug_license || "",
+        drug_license_expiry: profileExtended?.drug_license_expiry || "",
         status: vendorCore.status?.toLowerCase() || "pending",
         store_categories: normalizedCategories,
         subscription_plan: matchedPlan,
@@ -347,6 +385,7 @@ export function Profile() {
       };
 
       setProfile(validatedState);
+      setCoordsStale(false);
     } catch (err) {
       console.error(
         "Error reading schema profile payload:",
@@ -668,6 +707,18 @@ export function Profile() {
       return;
     }
 
+    if (profile.pin_code.trim() && !/^\d{6}$/.test(profile.pin_code.trim())) {
+      setValidationError("PIN code must be a valid 6-digit number.");
+      return;
+    }
+
+    if (coordsStale) {
+      setValidationError(
+        "You edited your address after setting the map pin. Please update the map pin or confirm that your current pin matches your store."
+      );
+      return;
+    }
+
     try {
       setSaving(true);
 
@@ -687,7 +738,15 @@ export function Profile() {
       const { error: profileError } = await supabase
         .from("vendor_profiles")
         .update({
+          store_name: profile.store_name.trim(),
           tagline: profile.tagline.trim(),
+          address_line1: profile.address_line1.trim(),
+          address_line2: profile.address_line2.trim(),
+          city: profile.city.trim(),
+          state: profile.state.trim(),
+          pin_code: profile.pin_code.trim(),
+          latitude: profile.latitude,
+          longitude: profile.longitude,
           updated_at: new Date().toISOString()
         })
         .eq("vendor_id", profile.vendor_id);
@@ -695,7 +754,7 @@ export function Profile() {
       if (profileError) throw profileError;
 
       setSavedMessage(
-        "Store settings updated successfully."
+        "Store profile and address updated successfully."
       );
 
       setTimeout(() => setSavedMessage(""), 3000);
@@ -706,6 +765,51 @@ export function Profile() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleAddressFieldChange = (
+    field: "address_line1" | "address_line2" | "city" | "state" | "pin_code",
+    value: string
+  ) => {
+    setProfile(prev => (prev ? { ...prev, [field]: value } : null));
+    if (profile.latitude !== null && profile.longitude !== null) {
+      setCoordsStale(true);
+    }
+  };
+
+  const handleLocationConfirm = (location: ConfirmLocationPayload) => {
+    const parsedLat = Number(location.latitude);
+    const parsedLng = Number(location.longitude);
+    if (
+      !Number.isFinite(parsedLat) ||
+      !Number.isFinite(parsedLng) ||
+      parsedLat < -90 ||
+      parsedLat > 90 ||
+      parsedLng < -180 ||
+      parsedLng > 180
+    ) {
+      setValidationError("Selected map location has invalid coordinates.");
+      return;
+    }
+
+    setProfile(prev =>
+      prev
+        ? {
+            ...prev,
+            address_line1: (location.addressLine1 || location.formattedAddress || prev.address_line1 || "").trim(),
+            address_line2: (location.addressLine2 || prev.address_line2 || "").trim(),
+            city: (location.city || prev.city || "").trim(),
+            state: (location.state || prev.state || "").trim(),
+            pin_code: (location.pinCode || prev.pin_code || "").replace(/\D/g, "").slice(0, 6),
+            latitude: parsedLat,
+            longitude: parsedLng
+          }
+        : null
+    );
+    setCoordsStale(false);
+    setLocationPickerOpen(false);
+    setValidationError("");
+    setSavedMessage("Map pin updated. Click Save All Changes to persist address and coordinates.");
   };
 
   const handleSaveAll = async () => {
@@ -742,32 +846,35 @@ export function Profile() {
         className="hidden"
       />
 
-      <div className="pb-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+      <div className="pb-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
             Account Profile
           </h1>
 
           <p className="text-slate-500 text-sm mt-1">
-            Manage store details and banners
+            Manage store details, address, banners, and verification status
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleSaveAll}
-          disabled={saving}
-          className="h-10 px-5 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 text-white text-xs font-bold rounded-xl transition flex items-center gap-1.5 shadow-xs cursor-pointer"
-        >
-          {saving && (
-            <Loader2
-              size={14}
-              className="animate-spin"
-            />
-          )}
+        <div className="flex items-center gap-2">
+          <ContextualHelpButton context="profile" />
+          <button
+            type="button"
+            onClick={handleSaveAll}
+            disabled={saving}
+            className="h-10 px-5 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 text-white text-xs font-bold rounded-xl transition flex items-center gap-1.5 shadow-xs cursor-pointer"
+          >
+            {saving && (
+              <Loader2
+                size={14}
+                className="animate-spin"
+              />
+            )}
 
-          Save All Changes
-        </button>
+            Save All Changes
+          </button>
+        </div>
       </div>
 
       <div className="space-y-4">
@@ -1153,6 +1260,108 @@ export function Profile() {
       </div>
 
       <Section
+        title="Store Address & Map Location"
+        icon={MapPin}
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 p-4">
+          <div className="space-y-1">
+            <p className="text-xs font-bold text-slate-800 dark:text-slate-100">
+              {profile.latitude !== null && profile.longitude !== null
+                ? "Storefront coordinates saved"
+                : "Map pin not set yet"}
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              {profile.latitude !== null && profile.longitude !== null
+                ? `Lat ${profile.latitude.toFixed(6)}, Lng ${profile.longitude.toFixed(6)} — synced with Store Management.`
+                : "Use the map picker to pin your exact storefront so pickups and deliveries are accurate."}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setLocationPickerOpen(true)}
+            className="h-9 px-4 rounded-xl bg-[#10B981] hover:bg-[#059669] text-white text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer"
+          >
+            <MapPin className="w-3.5 h-3.5" />
+            {profile.latitude !== null ? "Update Map Pin" : "Pick on Map"}
+          </button>
+        </div>
+
+        {coordsStale && profile.latitude !== null && profile.longitude !== null && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+              <div>
+                <p className="font-bold">Address edited after map pinning</p>
+                <p className="mt-0.5 opacity-90">
+                  Update the map pin or confirm that the current coordinates still match this address before saving.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setLocationPickerOpen(true)}
+                className="rounded-lg bg-amber-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-amber-700"
+              >
+                Update Pin
+              </button>
+              <button
+                type="button"
+                onClick={() => setCoordsStale(false)}
+                className="rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-[11px] font-bold text-amber-900 hover:bg-amber-100"
+              >
+                Confirm Pin Matches
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Field
+            label="Address Line 1"
+            value={profile.address_line1}
+            onChange={v => handleAddressFieldChange("address_line1", v)}
+            placeholder="Shop / Building / Street"
+          />
+          <Field
+            label="Address Line 2"
+            value={profile.address_line2}
+            onChange={v => handleAddressFieldChange("address_line2", v)}
+            placeholder="Area / Locality / Landmark"
+          />
+          <Field
+            label="City"
+            value={profile.city}
+            onChange={v => handleAddressFieldChange("city", v)}
+            placeholder="City"
+          />
+          <Field
+            label="State"
+            value={profile.state}
+            onChange={v => handleAddressFieldChange("state", v)}
+            placeholder="State"
+          />
+          <Field
+            label="PIN Code"
+            value={profile.pin_code}
+            onChange={v =>
+              handleAddressFieldChange("pin_code", v.replace(/\D/g, "").slice(0, 6))
+            }
+            placeholder="6-digit PIN"
+          />
+        </div>
+      </Section>
+
+      <BusinessVerificationCard
+        vendorId={profile.vendor_id}
+        categories={profile.store_categories}
+        gstNumber={profile.gst_number}
+        fssaiLicense={profile.fssai_license}
+        drugLicense={profile.drug_license}
+        drugLicenseExpiry={profile.drug_license_expiry}
+      />
+
+      <Section
         title="Store Information"
         icon={FileText}
       >
@@ -1275,6 +1484,13 @@ export function Profile() {
           </div>
         </div>
       </div>
+      <StoreLocationPicker
+        open={locationPickerOpen}
+        initialLatitude={profile.latitude}
+        initialLongitude={profile.longitude}
+        onClose={() => setLocationPickerOpen(false)}
+        onConfirm={handleLocationConfirm}
+      />
     </div>
   );
 }
