@@ -4,7 +4,7 @@ import { supabase } from "../../lib/supabase";
 import {
   COMPLIANCE_STATUS_BADGE,
   COMPLIANCE_STATUS_LABELS,
-  getCentralVerificationUrl,
+  buildCentralVerificationSsoUrl,
   inferCategoryRequirements,
   isValidGstinFormat,
   type ComplianceStatus,
@@ -48,7 +48,22 @@ export function BusinessVerificationCard({
   const [docs, setDocs] = useState<ComplianceSummaryRow[]>([]);
   const [hasCentralTable, setHasCentralTable] = useState<boolean>(true);
   const [taxSummary, setTaxSummary] = useState<GstTaxSummary | null>(null);
+  const [openingVerification, setOpeningVerification] = useState<boolean>(false);
   const requirements = inferCategoryRequirements(categories);
+
+  const handleOpenVerification = async () => {
+    setOpeningVerification(true);
+    try {
+      const { url } = await buildCentralVerificationSsoUrl(() =>
+        supabase.functions.invoke("create-vendor-sso-handoff", {
+          body: { destination: "/vendor/verification" },
+        }),
+      );
+      window.open(url, "_blank", "noopener,noreferrer");
+    } finally {
+      setOpeningVerification(false);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -184,15 +199,15 @@ export function BusinessVerificationCard({
         </h3>
         <div className="flex items-center gap-2">
           <ContextualHelpButton context="verification" />
-          <a
-            href={getCentralVerificationUrl("/profile")}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0D0D0D] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-neutral-800 dark:bg-[#2ECC71] dark:text-[#0D0D0D]"
+          <button
+            type="button"
+            disabled={openingVerification}
+            onClick={() => void handleOpenVerification()}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0D0D0D] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-neutral-800 disabled:opacity-60 dark:bg-[#2ECC71] dark:text-[#0D0D0D]"
           >
-            Manage Verification
+            {openingVerification ? "Opening..." : "Manage Verification"}
             <ExternalLink className="h-3.5 w-3.5" />
-          </a>
+          </button>
         </div>
       </div>
 

@@ -46,6 +46,30 @@ export function getCentralVerificationUrl(returnPath = "/"): string {
   return url.toString();
 }
 
+/**
+ * Initiates a short-lived (2 min), single-use SSO handoff via Edge Function
+ * (`create-vendor-sso-handoff`). Code travels only in the URL hash fragment so
+ * it is never sent in HTTP Referer headers or server query logs.
+ * Gracefully falls back to the clean unauthenticated URL if the function is not deployed yet.
+ */
+export async function buildCentralVerificationSsoUrl(
+  invokeCreateHandoff: () => Promise<{ data?: { code?: string; destination?: string } | null; error?: unknown }>,
+): Promise<{ url: string; usedSso: boolean }> {
+  const fallbackUrl = getCentralVerificationUrl("/profile");
+  try {
+    const { data, error } = await invokeCreateHandoff();
+    if (error || !data?.code || !/^[0-9a-f]{64}$/.test(data.code)) {
+      return { url: fallbackUrl, usedSso: false };
+    }
+    const safeDestination = data.destination === "/vendor/verification" ? data.destination : "/vendor/verification";
+    const url = new URL(`${MAIN_WEBSITE_URL}${safeDestination}`);
+    url.hash = `handoff=${data.code}`;
+    return { url: url.toString(), usedSso: true };
+  } catch {
+    return { url: fallbackUrl, usedSso: false };
+  }
+}
+
 export const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
 
 export function isValidGstinFormat(value: string): boolean {

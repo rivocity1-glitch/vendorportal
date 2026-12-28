@@ -74,11 +74,19 @@ begin
     return new;
   end if;
 
+  if new.sender_type not in ('vendor', 'admin') then
+    return new;
+  end if;
+
   update public.vendor_support_tickets t
   set last_message_at = pg_catalog.now(),
       updated_at = pg_catalog.now(),
-      unread_for_admin = case when new.sender_type = 'vendor' then true else t.unread_for_admin end,
-      unread_for_vendor = case when new.sender_type <> 'vendor' then true else false end
+      unread_for_admin = case when new.sender_type = 'vendor' then true else false end,
+      unread_for_vendor = case when new.sender_type = 'admin' then true else false end,
+      status = case
+        when new.sender_type = 'vendor' and lower(coalesce(t.status, 'open')) in ('resolved', 'closed') then 'open'
+        else t.status
+      end
   where t.id = new.ticket_id;
 
   return new;
@@ -131,6 +139,7 @@ for insert
 to authenticated
 with check (
   bucket_id = 'ticket-attachments'
+  and cardinality(storage.foldername(name)) = 1
   and exists (
     select 1
     from public.vendors v
@@ -146,6 +155,7 @@ for select
 to authenticated
 using (
   bucket_id = 'ticket-attachments'
+  and cardinality(storage.foldername(name)) = 1
   and (
     exists (
       select 1
@@ -180,6 +190,7 @@ for select
 to authenticated
 using (
   bucket_id = 'vendor-compliance-documents'
+  and cardinality(storage.foldername(name)) = 1
   and (
     exists (
       select 1
@@ -198,6 +209,7 @@ for insert
 to authenticated
 with check (
   bucket_id = 'vendor-compliance-documents'
+  and cardinality(storage.foldername(name)) = 1
   and exists (
     select 1
     from public.vendors v
@@ -213,6 +225,7 @@ for update
 to authenticated
 using (
   bucket_id = 'vendor-compliance-documents'
+  and cardinality(storage.foldername(name)) = 1
   and exists (
     select 1
     from public.vendors v
@@ -222,6 +235,7 @@ using (
 )
 with check (
   bucket_id = 'vendor-compliance-documents'
+  and cardinality(storage.foldername(name)) = 1
   and exists (
     select 1
     from public.vendors v
@@ -237,6 +251,7 @@ for delete
 to authenticated
 using (
   bucket_id = 'vendor-compliance-documents'
+  and cardinality(storage.foldername(name)) = 1
   and (
     exists (
       select 1
@@ -394,24 +409,31 @@ begin
     new.is_sensitive := true;
   end if;
 
-  if not public.is_admin() and coalesce(current_setting('request.jwt.claim.role', true), '') <> 'service_role' then
+  if not public.is_admin() and coalesce(pg_catalog.current_setting('request.jwt.claim.role', true), '') <> 'service_role' then
+    if new.gst_registration_status in ('active', 'inactive', 'cancelled') then
+      new.gst_registration_status := 'registered';
+    end if;
+
     if tg_op = 'INSERT' then
       new.verified_at := null;
       new.verified_by := null;
       new.reviewer_notes := null;
       new.rejection_reason := null;
       new.verification_provider := null;
+      new.verification_metadata := '{}'::jsonb;
       if new.status = 'submitted' then
         new.submitted_at := coalesce(new.submitted_at, pg_catalog.now());
       end if;
     elsif tg_op = 'UPDATE' then
       new.vendor_id := old.vendor_id;
       new.document_type := old.document_type;
+      new.is_required := old.is_required;
       new.verified_at := null;
       new.verified_by := null;
       new.reviewer_notes := old.reviewer_notes;
       new.rejection_reason := case when new.status = 'submitted' then null else old.rejection_reason end;
       new.verification_provider := null;
+      new.verification_metadata := old.verification_metadata;
       if new.status = 'submitted' and old.status is distinct from 'submitted' then
         new.submitted_at := pg_catalog.now();
       end if;
@@ -570,15 +592,40 @@ with check (public.is_admin());
 -- authenticated Edge Function; redeemed server-side within 2 minutes.
 create table if not exists private.vendor_sso_handoffs (
   id uuid primary key default gen_random_uuid(),
-  code_hash text not null unique,
+  code_hash text not null unique check (code_hash ~ '^[0-9a-f]{64}$'),
   auth_user_id uuid not null references auth.users(id) on delete cascade,
   vendor_id uuid not null references public.vendors(id) on delete cascade,
-  destination text not null default '/vendor/verification',
+  destination text not null default '/vendor/verification' check (
+    destination in ('/vendor/verification')
+  ),
   expires_at timestamptz not null,
   consumed_at timestamptz,
   created_at timestamptz not null default now()
 );
 
+create index if not exists vendor_sso_handoffs_expires_idx
+  on private.vendor_sso_handoffs (expires_at);
+
 alter table private.vendor_sso_handoffs enable row level security;
 revoke all on private.vendor_sso_handoffs from public, anon, authenticated;
 grant all on private.vendor_sso_handoffs to service_role;
+
+create or replace function private.cleanup_expired_vendor_sso_handoffs()
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_deleted integer;
+begin
+  delete from private.vendor_sso_handoffs
+  where expires_at < pg_catalog.now() - interval '15 minutes'
+     or (consumed_at is not null and consumed_at < pg_catalog.now() - interval '15 minutes');
+  get diagnostics v_deleted = row_count;
+  return v_deleted;
+end;
+$function$;
+
+revoke all on function private.cleanup_expired_vendor_sso_handoffs() from public, anon, authenticated;
+grant execute on function private.cleanup_expired_vendor_sso_handoffs() to service_role;

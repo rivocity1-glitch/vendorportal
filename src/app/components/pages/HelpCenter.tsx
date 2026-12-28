@@ -83,7 +83,7 @@ export function HelpCenter({ initialCategory }: HelpCenterProps) {
   const [issueType, setIssueType] = useState(TICKET_ISSUE_TYPES[0]);
   const [ticketTitle, setTicketTitle] = useState("");
   const [ticketDescription, setTicketDescription] = useState("");
-  const [ticketPriority, setTicketPriority] = useState("Medium");
+  const [ticketPriority, setTicketPriority] = useState("medium");
   const [screenshotFile, setScreenshotFile] = useState<File | null>(null);
   const [submittingTicket, setSubmittingTicket] = useState(false);
   const [ticketFeedback, setTicketFeedback] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
@@ -204,11 +204,16 @@ export function HelpCenter({ initialCategory }: HelpCenterProps) {
         if (screenshotFile.size > 5 * 1024 * 1024) {
           throw new Error("Screenshot must be 5 MB or smaller.");
         }
+        const allowedMime = ["image/png", "image/jpeg", "image/webp", "application/pdf"];
+        if (screenshotFile.type && !allowedMime.includes(screenshotFile.type)) {
+          throw new Error("Attachment must be a PNG, JPG, WEBP image, or PDF.");
+        }
         const ext = screenshotFile.name.split(".").pop()?.toLowerCase() || "png";
-        const path = `${vendorId}/ticket-${Date.now()}.${ext}`;
+        const safeExt = ["png", "jpg", "jpeg", "webp", "pdf"].includes(ext) ? ext : "png";
+        const path = `${vendorId}/ticket-${Date.now()}.${safeExt}`;
         const { error: uploadErr } = await supabase.storage
           .from("ticket-attachments")
-          .upload(path, screenshotFile, { upsert: false });
+          .upload(path, screenshotFile, { contentType: screenshotFile.type || undefined, upsert: false });
         if (uploadErr) {
           throw new Error(`Screenshot upload failed: ${uploadErr.message}`);
         }
@@ -223,8 +228,8 @@ export function HelpCenter({ initialCategory }: HelpCenterProps) {
           title: ticketTitle.trim(),
           description: ticketDescription.trim(),
           screenshot_url: screenshotPath,
-          priority: ticketPriority,
-          status: "Open",
+          priority: ticketPriority.toLowerCase(),
+          status: "open",
           unread_for_admin: true,
           unread_for_vendor: false,
         })
@@ -271,6 +276,7 @@ export function HelpCenter({ initialCategory }: HelpCenterProps) {
       }
       setReplyText("");
       await loadMessages(selectedTicketId);
+      await loadVendorAndTickets();
     } catch (err) {
       setMessagesError(err instanceof Error ? err.message : "Could not send reply.");
     } finally {
@@ -547,9 +553,10 @@ export function HelpCenter({ initialCategory }: HelpCenterProps) {
                   onChange={e => setTicketPriority(e.target.value)}
                   className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-normal dark:border-slate-800 dark:bg-slate-900"
                 >
-                  <option value="Low">Low</option>
-                  <option value="Medium">Medium</option>
-                  <option value="High">High</option>
+                  <option value="low">Low</option>
+                  <option value="medium">Medium</option>
+                  <option value="high">High</option>
+                  <option value="urgent">Urgent</option>
                 </select>
               </label>
 
