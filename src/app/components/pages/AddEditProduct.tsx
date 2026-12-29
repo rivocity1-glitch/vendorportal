@@ -470,39 +470,57 @@ export function AddEditProduct({ onNavigate, product, navigationProducts = [], p
           if (!linkedVariantId) throw new Error("Product saved, but no shared catalogue variant was linked.");
         }
       } else {
+        // Every new vendor product must be created through the universal-catalogue
+        // resolver. Never insert a vendor listing directly into products.
+        const hasBarcodeIdentity = Boolean(form.barcode.trim());
+        const hasBrandAndPackIdentity = Boolean(form.brand.trim() && finalWeightString);
+        if (!selectedMaster?.id && !hasBarcodeIdentity && !hasBrandAndPackIdentity) {
+          throw new Error("To add a new catalogue product, provide a barcode or both brand and pack size. This prevents unrelated products from being merged.");
+        }
 
+        const importPayload = {
+          name: form.name.trim(),
+          sourceName: form.name.trim(),
+          createCatalogueProduct: !selectedMaster?.id,
+          catalogProductId: selectedMaster?.id || null,
+          brand: form.brand.trim() || null,
+          description: form.description.trim() || null,
+          categoryId: selectedCategory.id,
+          sellingPrice: parseFloat(form.price),
+          costPrice: parseFloat(form.cost_price),
+          purchaseRate: parseFloat(form.cost_price),
+          mrp: parseFloat(form.mrp),
+          stock: parseInt(form.stock) || 0,
+          imageUrl: null,
+          sourceImageUrl: null,
+          barcode: form.barcode.trim() || null,
+          sku: form.sku.trim() || null,
+          manufacturer: selectedMaster?.manufacturer || null,
+          weight: finalWeightString,
+          unit: form.weightUnit || null,
+          productVariant: productVariant.trim() || null,
+          packagingType: packagingType.trim() || null,
+          packSize: finalWeightString,
+          batch: form.batch_number || null,
+          expiry: form.expiry_date || null,
+          gstRate: numericGst,
+          gstSlab: String(numericGst) + "%",
+          ptr: form.ptr.trim() === "" ? null : parseFloat(form.ptr),
+          lowStockThreshold: 5
+        };
 
-        if (selectedMaster?.id) {
-          const importPayload = {
-            name: form.name.trim(), sourceName: form.name.trim(), createCatalogueProduct: false,
-            catalogProductId: selectedMaster.id, brand: form.brand.trim() || null,
-            description: form.description.trim() || null, categoryId: selectedCategory.id,
-            sellingPrice: parseFloat(form.price), costPrice: parseFloat(form.cost_price),
-            purchaseRate: parseFloat(form.cost_price), mrp: parseFloat(form.mrp),
-            stock: parseInt(form.stock) || 0, imageUrl: null, barcode: form.barcode.trim() || null,
-            sku: form.sku.trim() || null, manufacturer: selectedMaster.manufacturer || null,
-            weight: finalWeightString, unit: form.weightUnit || null,
-            productVariant: productVariant.trim() || null, packagingType: packagingType.trim() || null,
-            packSize: finalWeightString, batch: form.batch_number || null, expiry: form.expiry_date || null,
-            gstRate: numericGst, gstSlab: `${numericGst}%`,
-            ptr: form.ptr.trim() === "" ? null : parseFloat(form.ptr), lowStockThreshold: 5
-          };
-          const { data, error } = await supabase.rpc("import_vendor_product", { p_product: importPayload });
-          if (error) throw error;
-          const importResult = Array.isArray(data) ? data[0] : data;
-          if (!importResult?.product_id) throw new Error("The catalogue import did not return a vendor listing ID.");
-          savedProductId = String(importResult.product_id);
-          const vendorDetails = { ...productPayload };
-          const { error: detailsError } = await supabase.from("products").update(vendorDetails).eq("id", savedProductId);
-          if (detailsError) throw new Error(`The product was linked to the shared catalogue, but vendor details could not be saved: ${detailsError.message}`);
-        } else {
-          const { data: createdProduct, error: createError } = await supabase.from("products").insert(productPayload).select("id").single();
-          if (createError) {
-            if (createError.code === "23505") throw new Error("A product with this SKU or barcode already exists in your inventory.");
-            throw createError;
-          }
-          if (!createdProduct?.id) throw new Error("The product could not be created.");
-          savedProductId = createdProduct.id;
+        const { data, error } = await supabase.rpc("import_vendor_product", { p_product: importPayload });
+        if (error) throw error;
+        const importResult = Array.isArray(data) ? data[0] : data;
+        if (!importResult?.product_id) throw new Error("The catalogue import did not return a vendor listing ID.");
+
+        savedProductId = String(importResult.product_id);
+        const { error: detailsError } = await supabase
+          .from("products")
+          .update(productPayload)
+          .eq("id", savedProductId);
+        if (detailsError) {
+          throw new Error("The product was linked to the universal catalogue, but vendor details could not be saved: " + detailsError.message);
         }
       }
 
