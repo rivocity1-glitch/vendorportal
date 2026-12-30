@@ -67,7 +67,7 @@ export function Notifications() {
 
       const result = await notificationService.fetchNotifications(vendorProfile.id, "vendor", 1, 100);
       if (result.success && result.data) {
-        setNotifications(result.data);
+        setNotifications(result.data.filter((item: NotificationItem) => item.type !== 'order'));
       }
     } catch (err) {
       console.error("Failed to compile notifications stack:", err);
@@ -86,6 +86,7 @@ export function Notifications() {
 
     notificationSync.startNotificationSync(vendorId, "vendor", {
       onInsert: (incoming: any) => {
+        if (incoming?.type === 'order') return;
         setNotifications(prev => {
           if (prev.some(item => item.id === incoming.id)) return prev;
           return [incoming as NotificationItem, ...prev];
@@ -96,6 +97,7 @@ export function Notifications() {
         setTimeout(() => setNewNotificationId(null), 3000);
       },
       onUpdate: (incoming: any) => {
+        if (incoming?.type === 'order') { setNotifications(prev => prev.filter(item => item.id !== incoming.id)); return; }
         setNotifications(prev => prev.map(item => item.id === incoming.id ? { ...item, ...incoming } : item));
       },
       onDelete: (incoming: any) => {
@@ -112,11 +114,10 @@ export function Notifications() {
   }, [vendorId]);
 
   const highLevelMetrics = useMemo(() => {
-    const summary = { unread: 0, order: 0, review: 0, settlement: 0 };
+    const summary = { unread: 0, review: 0, settlement: 0 };
     notifications.forEach(item => {
       if (!item.is_read) summary.unread++;
       const config = typeConfig[item.type] || fallbackConfig;
-      if (config.label === "Orders") summary.order++;
       if (config.label === "Reviews") summary.review++;
       if (config.label === "Settlements") summary.settlement++;
     });
@@ -148,6 +149,7 @@ export function Notifications() {
 
   const datasetFiltered = useMemo(() => {
     return notifications.filter(item => {
+      if (item.type === "order") return false;
       if (activeFilter === "All") return true;
       if (activeFilter === "Unread") return !item.is_read;
       const verifiedLabel = typeConfig[item.type]?.label || fallbackConfig.label;
@@ -195,7 +197,7 @@ export function Notifications() {
     }
   };
 
-  const filterTabs = ["All", "Unread", "Orders", "Reviews", "Settlements", "System"];
+  const filterTabs = ["All", "Unread", "Reviews", "Settlements", "System"];
 
   return (
     <div className="p-4 md:p-8 max-w-6xl mx-auto space-y-8 antialiased text-foreground bg-background min-h-screen">
@@ -220,7 +222,7 @@ export function Notifications() {
             )}
           </div>
           <p className="text-sm text-muted-foreground">
-            Stay updated with orders, settlements, reviews and platform activity.
+            Stay updated with customer reviews, admin messages and rider messages.
           </p>
         </div>
         <div className="flex items-center gap-2.5 self-start sm:self-auto">
@@ -250,8 +252,7 @@ export function Notifications() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
           { title: "Unread", value: highLevelMetrics.unread, icon: Bell, bg: "bg-blue-500/10 dark:bg-blue-500/5", text: "text-blue-600 dark:text-blue-400" },
-          { title: "Orders", value: highLevelMetrics.order, icon: ShoppingBag, bg: "bg-amber-500/10 dark:bg-amber-500/5", text: "text-amber-600 dark:text-amber-400" },
-          { title: "Reviews", value: highLevelMetrics.review, icon: Star, bg: "bg-purple-500/10 dark:bg-purple-500/5", text: "text-purple-600 dark:text-purple-400" },
+                    { title: "Reviews", value: highLevelMetrics.review, icon: Star, bg: "bg-purple-500/10 dark:bg-purple-500/5", text: "text-purple-600 dark:text-purple-400" },
           { title: "Settlements", value: highLevelMetrics.settlement, icon: Wallet, bg: "bg-emerald-500/10 dark:bg-emerald-500/5", text: "text-emerald-600 dark:text-emerald-400" }
         ].map((item, index) => {
           const WidgetIcon = item.icon;
@@ -317,7 +318,7 @@ export function Notifications() {
           </div>
           <h3 className="text-base font-semibold tracking-tight">You're all caught up!</h3>
           <p className="text-xs text-muted-foreground mt-1.5 max-w-xs leading-relaxed">
-            When you receive orders, reviews, settlements or system updates they will appear here.
+            Customer reviews, admin messages and rider messages will appear here.
           </p>
           <button
             type="button"
