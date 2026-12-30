@@ -1,0 +1,60 @@
+RIVOCITY VENDOR PORTAL — OPERATING GUIDE
+Repository: rivocity1-glitch/vendorportal
+Branch: main
+Purpose: Web portal for approved local businesses to manage their RivoCity store operations.
+
+1. ROLE IN THE PLATFORM
+The Vendor Portal lets an approved vendor manage its RivoCity presence and fulfil marketplace orders without replacing the vendor's existing POS/billing software. It connects to the shared Supabase backend and is the operational bridge between store staff, Picker workers, riders and customers.
+
+2. VENDOR ONBOARDING AND ACCESS
+- Vendor account/store records are created through the configured onboarding/admin process.
+- Vendor signs in with its authorised account.
+- Store access is scoped to the linked vendor identity and enforced by RLS/RPC permissions.
+- Keep store profile, contact, operating and payout details accurate.
+
+3. DAILY STORE WORKFLOW
+- Review incoming orders in the Orders area.
+- Open order details and verify requested items/quantities.
+- Accept or process orders using the available order workflow.
+- Update item availability or resolve unavailable items using the supported reason/action flow.
+- Where Picker is enabled, assign individual order items to active Picker workers.
+- Confirm packing only through the explicit packing workflow when all required picking/unavailable-item steps are resolved.
+- Hand off ready orders to the assigned rider and monitor fulfilment status.
+- Avoid treating general notifications as the order queue; orders are managed in the Orders workflow.
+
+4. PICKER MANAGEMENT
+- Open the RivoCity Picker area.
+- Review active Picker workers linked to the vendor.
+- Assign order items to a worker.
+- Assignment is delivered to the Picker PWA through Supabase Realtime and/or refreshed backend state.
+- Worker marks assigned items as picked; Vendor Portal reflects task progress.
+- Complete packing only after the order's item-level picking state is resolved.
+- Picker ID is a human-facing login identifier where the Picker ID feature is enabled. Worker authentication remains Supabase Auth; do not store or reveal worker passwords in the portal.
+
+5. INVENTORY AND POS
+RivoCity is designed to coexist with the vendor's current billing/POS system (for example Shivmani POS, GoFrugal, Marg or Zoho). Vendors should not be required to replace their existing software. Inventory integrations must be configured and tested with the vendor's actual integration endpoint/credentials by authorised personnel. Do not assume every POS integration is live merely because an integration screen exists. Reconcile stock conflicts and timestamps before relying on automated sync.
+
+6. FINANCE AND SUBSCRIPTIONS
+- Review sales, commission, platform fees and settlement information in the Finance area.
+- Verify payout destination details and settlement status.
+- Subscription changes are governed by the configured trial/plan rules. The current business rule described for RivoCity is that vendors cannot switch plans during an active trial or paid-plan period. At expiry, a paid ₹499 Basic plan can continue when paid; otherwise the vendor falls back to the 5% commission plan.
+- The portal is intended to show a renewal reminder during the final five days of the applicable period.
+- Treat the live subscription record and billing state as authoritative.
+
+7. NOTIFICATIONS
+The notification inbox is for supported messages such as customer reviews, admin messages and rider messages. Incoming orders belong in Orders and should not be duplicated as inbox notifications. Inventory/system events should be classified separately from customer order alerts.
+
+8. SECURITY AND OPERATIONS
+- Never expose service-role keys or POS credentials in browser code, logs or screenshots.
+- Vendor data access is scoped through Supabase Auth, RLS and backend functions.
+- Private invoices and payout QR files must use authenticated or signed access.
+- Verify payment and settlement evidence before marking a payout complete.
+- Do not manually alter order or stock state in ways that bypass the workflow.
+
+9. LOCAL DEVELOPMENT
+Install: npm install
+Run: npm run dev
+Production build: npm run build
+Use the repository's configured Vite environment variables. Never commit .env files or live POS credentials.
+
+This guide describes the intended vendor workflow. POS integrations, payment verification and subscription enforcement depend on the live backend configuration and vendor-specific setup.
