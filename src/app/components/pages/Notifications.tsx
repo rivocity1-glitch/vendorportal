@@ -27,7 +27,7 @@ const typeConfig: Record<string, { label: string; icon: any; color: string; bg: 
   review: { label: "Reviews", icon: Star, color: "text-purple-500", bg: "bg-purple-50 dark:bg-purple-950/30 border-purple-100 dark:border-purple-900/30" },
   order: { label: "Orders", icon: ShoppingBag, color: "text-amber-500", bg: "bg-amber-50 dark:bg-amber-950/30 border-amber-100 dark:border-amber-900/30" },
   payment: { label: "Settlements", icon: CreditCard, color: "text-cyan-500", bg: "bg-cyan-50 dark:bg-cyan-950/30 border-cyan-100 dark:border-cyan-900/30" },
-  inventory: { label: "Orders", icon: Layers, color: "text-indigo-500", bg: "bg-indigo-50 dark:bg-indigo-950/30 border-indigo-100 dark:border-indigo-900/30" },
+  inventory: { label: "System", icon: Layers, color: "text-indigo-500", bg: "bg-indigo-50 dark:bg-indigo-950/30 border-indigo-100 dark:border-indigo-900/30" },
   system: { label: "System", icon: Settings, color: "text-rose-500", bg: "bg-rose-50 dark:bg-rose-950/30 border-rose-100 dark:border-rose-900/30" }
 };
 
@@ -42,14 +42,16 @@ const isIncomingOrderNotification = (item: Partial<NotificationItem> | null | un
   const metadata = item.metadata && typeof item.metadata === "object" ? item.metadata : {};
   const title = String(item.title || "").toLowerCase();
   return type === "order" ||
-    type === "inventory" ||
     type.includes("order") ||
-    metadata.entity_type === "order" ||
+    String(metadata.entity_type || "").toLowerCase() === "order" ||
     Boolean(metadata.order_id) ||
-    title.includes("new order received");
+    title.includes("new order received") ||
+    title.startsWith("order update") ||
+    title.includes("order cancelled") ||
+    title.includes("order packed");
 };
 
-export function Notifications() {
+export function Notifications({ onNavigate }: { onNavigate: (page: string, params?: any) => void }) {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [activeFilter, setActiveFilter] = useState<string>("All");
   const [loading, setLoading] = useState<boolean>(true);
@@ -173,7 +175,7 @@ export function Notifications() {
     });
   }, [notifications, activeFilter]);
 
-  const updateItemToRead = async (targetId: string) => {
+  const openNotification = async (item: NotificationItem) => {\n    if (!item.is_read) await updateItemToRead(item.id);\n    const type = String(item.type || "").toLowerCase();\n    if (type === "settlement" || type === "payment") onNavigate("settlements");\n    else if (type === "review") onNavigate("reviews");\n    else if (type === "inventory") onNavigate("inventory");\n    else if (type === "order" || type.includes("order")) onNavigate("orders");\n    else onNavigate("help", { category: "Other" });\n  };\n\n  const updateItemToRead = async (targetId: string) => {
     const previousState = [...notifications];
     // Optimistic UI update
     setNotifications(prev => prev.map(item => item.id === targetId ? { ...item, is_read: true } : item));
