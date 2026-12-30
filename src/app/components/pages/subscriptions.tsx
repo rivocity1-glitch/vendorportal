@@ -15,6 +15,9 @@ import {
 // ==========================================
 // DATA TYPE DEFINITIONS
 // ==========================================
+const isTrialSubscription = (subscription: Subscription | null | undefined) =>
+  Boolean(subscription?.is_trial || isTrialSubscription(subscription));
+
 interface Subscription {
   id: string;
   vendor_id: string;
@@ -380,7 +383,7 @@ export default function Subscriptions() {
       setActionLoading(true);
       try {
         if (subscription) {
-          if (subscription.subscription_type === 'trial') {
+          if (isTrialSubscription(subscription)) {
             await supabase
               .from('subscriptions')
               .update({ trial_decision: 'free', updated_at: new Date().toISOString() })
@@ -528,7 +531,7 @@ export default function Subscriptions() {
   const heroData = useMemo(() => {
     if (!subscription) return { name: 'No Active Strategy', details: '—', comm: '—', exp: '—' };
     
-    if (subscription.subscription_type === 'trial') {
+    if (isTrialSubscription(subscription)) {
       return {
         name: 'Basic Trial',
         details: 'FREE',
@@ -656,7 +659,7 @@ export default function Subscriptions() {
           <div>
             <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Active Identity</p>
             <p className="text-base font-bold text-slate-900 mt-1 uppercase">
-              {subscription?.subscription_type === 'trial' ? 'Basic Trial' : subscription?.plan_name || 'None'}
+              {isTrialSubscription(subscription) ? 'Basic Trial' : subscription?.plan_name || 'None'}
             </p>
           </div>
           <div className="p-2 rounded-md bg-gray-50 border border-gray-200 text-slate-400"><CreditCard size={16} /></div>
@@ -685,7 +688,7 @@ export default function Subscriptions() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
           
           {/* TEMPORARY FREE TRIAL CARD PANEL */}
-          {subscription?.subscription_type === 'trial' && (
+          {isTrialSubscription(subscription) && (
             <div className="bg-white border-2 border-emerald-600 rounded-2xl p-6 flex flex-col justify-between shadow-xs relative">
               <div>
                 <div className="flex items-center justify-between">
@@ -697,7 +700,7 @@ export default function Subscriptions() {
                 <p className="text-xs text-slate-400 mt-1.5 font-normal">Introductory evaluate-mode operational strategy window parameters.</p>
                 <div className="mt-4 border-b border-gray-100 pb-4">
                   <span className="text-3xl font-bold text-slate-900 tracking-tight">FREE</span>
-                  <span className="text-xs font-medium text-slate-400 ml-0.5">/30 days</span>
+                  <span className="text-xs font-medium text-slate-400 ml-0.5">/60 days</span>
                 </div>
                 <div className="mt-4 space-y-2.5 text-xs font-medium text-slate-600">
                   <p className="text-[10px] font-bold tracking-wider text-emerald-600 uppercase">PROS</p>
@@ -715,7 +718,7 @@ export default function Subscriptions() {
 
           {/* SYSTEM CATALOG ENGINES */}
           {catalog.map((plan) => {
-            const isActivePlan = subscription?.plan_name === plan.name && subscription?.subscription_type !== 'trial';
+            const isActivePlan = subscription?.plan_name === plan.name && !isTrialSubscription(subscription);
             const remainingForPlan = subscription?.end_date
               ? Math.ceil((new Date(subscription.end_date).getTime() - currentTime) / (1000 * 60 * 60 * 24))
               : 0;
@@ -749,11 +752,11 @@ export default function Subscriptions() {
               buttonText = 'Renew Basic — ₹499';
               disabled = actionLoading;
             } else if (plan.name === 'free') {
-              buttonText = subscription?.subscription_type === 'trial'
+              buttonText = isTrialSubscription(subscription)
                 ? (subscription?.trial_decision === 'free' ? 'Selected Free Plan' : 'Stay on Free after Trial') 
                 : 'Downgrade to Free';
-              disabled = (subscription?.subscription_type === 'trial' && subscription?.trial_decision === 'free') || actionLoading;
-            } else if (subscription?.subscription_type === 'trial' && plan.name === 'basic') {
+              disabled = (isTrialSubscription(subscription) && subscription?.trial_decision === 'free') || actionLoading;
+            } else if (isTrialSubscription(subscription) && plan.name === 'basic') {
               buttonText = renewalWindowOpen ? 'Continue with Basic' : 'Available in Final 5 Days';
               disabled = !renewalWindowOpen || actionLoading;
             } else if (subscription?.end_date && remainingForPlan > 5) {
