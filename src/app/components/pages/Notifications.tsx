@@ -175,7 +175,17 @@ export function Notifications({ onNavigate }: { onNavigate: (page: string, param
     });
   }, [notifications, activeFilter]);
 
-  const openNotification = async (item: NotificationItem) => {\n    if (!item.is_read) await updateItemToRead(item.id);\n    const type = String(item.type || "").toLowerCase();\n    if (type === "settlement" || type === "payment") onNavigate("settlements");\n    else if (type === "review") onNavigate("reviews");\n    else if (type === "inventory") onNavigate("inventory");\n    else if (type === "order" || type.includes("order")) onNavigate("orders");\n    else onNavigate("help", { category: "Other" });\n  };\n\n  const updateItemToRead = async (targetId: string) => {
+  const openNotification = async (item: NotificationItem) => {
+    if (!item.is_read) await updateItemToRead(item.id);
+    const type = String(item.type || "").toLowerCase();
+    if (type === "settlement" || type === "payment") onNavigate("settlements");
+    else if (type === "review") onNavigate("reviews");
+    else if (type === "inventory") onNavigate("inventory");
+    else if (type === "order" || type.includes("order")) onNavigate("orders");
+    else onNavigate("help", { category: "Other" });
+  };
+
+  const updateItemToRead = async (targetId: string) => {
     const previousState = [...notifications];
     // Optimistic UI update
     setNotifications(prev => prev.map(item => item.id === targetId ? { ...item, is_read: true } : item));
