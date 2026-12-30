@@ -16,7 +16,7 @@ import {
 // DATA TYPE DEFINITIONS
 // ==========================================
 const isTrialSubscription = (subscription: Subscription | null | undefined) =>
-  Boolean(subscription?.is_trial || isTrialSubscription(subscription));
+  Boolean(subscription?.is_trial || subscription?.subscription_type === 'trial');
 
 interface Subscription {
   id: string;
