@@ -357,7 +357,7 @@ export default function App() {
       case "reviews":
         return <Reviews />;
       case "notifications":
-        return <Notifications />;
+        return <Notifications onNavigate={handleNavigate} />;
       case "store":
         return <StoreManagement />;
       case "profile":
