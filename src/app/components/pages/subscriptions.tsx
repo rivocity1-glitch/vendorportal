@@ -375,6 +375,14 @@ export default function Subscriptions() {
   }, [subscription, vendorId]);
 
   const handleSelectPlan = async (planName: string, price: number) => {
+    const expiryTime = subscription?.end_date ? new Date(subscription.end_date).getTime() : 0;
+    const remainingMs = expiryTime - Date.now();
+    const isCurrentTermActive = Boolean(subscription && expiryTime > Date.now());
+    const isRenewalWindow = isCurrentTermActive && remainingMs <= 5 * 24 * 60 * 60 * 1000;
+    if (isCurrentTermActive && (!isRenewalWindow || planName !== 'basic')) {
+      triggerToast(isRenewalWindow ? 'Only Basic renewal is available during the final 5 days of your current term.' : 'Your current plan is locked until it expires. Renewal opens during the final 5 days.', 'error');
+      return;
+    }
     if (planName === 'free') {
       setActionLoading(true);
       try {
@@ -582,6 +590,7 @@ export default function Subscriptions() {
       )}
 
       {/* HEADER SECTION */}
+      {subscription?.end_date && new Date(subscription.end_date).getTime() > currentTime && new Date(subscription.end_date).getTime() - currentTime > 5 * 24 * 60 * 60 * 1000 && (<div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">Your current subscription is active. Plan changes are locked until the final 5 days of the term; you can submit a Basic renewal request during that window.</div>)}
       <div className="pb-3 border-b border-gray-200 flex items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-slate-900">Subscriptions</h1>
@@ -746,6 +755,14 @@ export default function Subscriptions() {
               disabled = (subscription?.subscription_type === 'trial' && subscription?.trial_decision === 'free') || actionLoading;
             } else if (subscription?.subscription_type === 'trial' && plan.name === 'basic') {
               buttonText = subscription?.trial_decision === 'basic' ? 'Basic Processing' : 'Continue with Basic';
+            }
+            const currentEnd = subscription?.end_date ? new Date(subscription.end_date).getTime() : 0;
+            const activeTerm = Boolean(subscription && currentEnd > currentTime);
+            const renewalWindow = activeTerm && currentEnd - currentTime <= 5 * 24 * 60 * 60 * 1000;
+            const termLocked = activeTerm && (!renewalWindow || plan.name !== 'basic');
+            if (termLocked) {
+              buttonText = renewalWindow ? 'Renewal: Basic Only' : 'Available Near Expiry';
+              disabled = true;
             }
 
             const masterSpec = masterPlans.find(p => String(p.plan_name).toLowerCase() === plan.name);
