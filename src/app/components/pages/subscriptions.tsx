@@ -201,27 +201,20 @@ export default function Subscriptions() {
       setTotalSales(totalSalesCalculated);
       setConfig(parsedConfig);
 
-      if (subData && subData.subscription_type === 'trial') {
-        const end = new Date(subData.end_date || '');
-        const remaining = Math.ceil((end.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
-        
-        if (remaining <= 0) {
-          if (subData.trial_decision === 'free' || subData.trial_decision === 'pending') {
-            // Subscription entitlements are updated only by the database RPC.
-            // A vendor must never be able to write their own commission or plan.
-            const { error: finalizeError } = await supabase.rpc('finalize_expired_vendor_trial');
-            if (finalizeError) throw finalizeError;
+      if (subData?.end_date && new Date(subData.end_date).getTime() <= Date.now()) {
+        // The database function applies an approved renewal, or falls back to
+        // the 5% Free plan when the current trial/paid term has expired.
+        const { error: finalizeError } = await supabase.rpc('finalize_expired_vendor_trial');
+        if (finalizeError) throw finalizeError;
 
-            const { data: updatedSub, error: updatedSubError } = await supabase
-              .from('subscriptions')
-              .select('id, vendor_id, plan_name, commission_percent, start_date, end_date, status, created_at, updated_at, plan_code, is_trial, subscription_type, trial_decision, monthly_settlement_request_limit, max_profile_banners')
-              .eq('vendor_id', targetVendorId)
-              .eq('status', 'active')
-              .maybeSingle();
-            if (updatedSubError) throw updatedSubError;
-            setSubscription(updatedSub as Subscription | null);
-          }
-        }
+        const { data: updatedSub, error: updatedSubError } = await supabase
+          .from('subscriptions')
+          .select('id, vendor_id, plan_name, commission_percent, start_date, end_date, status, created_at, updated_at, plan_code, is_trial, subscription_type, trial_decision, monthly_settlement_request_limit, max_profile_banners')
+          .eq('vendor_id', targetVendorId)
+          .eq('status', 'active')
+          .maybeSingle();
+        if (updatedSubError) throw updatedSubError;
+        setSubscription(updatedSub as Subscription | null);
       }
     } catch (err) {
       console.error('Data layer synchronization fault:', err);
