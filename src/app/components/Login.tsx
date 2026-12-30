@@ -70,7 +70,23 @@ export function Login({ onLogin, onNavigateToRegister, initialForgotMode = false
           "vendor-shop-code-login",
           { body: { shop_code: cleanInput, password } }
         );
-        if (loginError) throw new Error(loginError.message || "Shop-code sign in failed.");
+        if (loginError) {
+          const response = (loginError as any).context;
+          let responseBody: any = null;
+          try {
+            if (response && typeof response.clone === "function") {
+              responseBody = await response.clone().json();
+            }
+          } catch {
+            // Keep a safe, user-facing authentication message below.
+          }
+          const status = response?.status;
+          const serverMessage = String(responseBody?.error || "");
+          if (status === 401 || /invalid shop code or password|invalid login credentials/i.test(serverMessage)) {
+            throw new Error("Wrong password or Shop Code. Please check and try again.");
+          }
+          throw new Error("Unable to sign in right now. Please try again.");
+        }
         if (!loginData?.session?.access_token || !loginData?.session?.refresh_token) {
           throw new Error(loginData?.error || "Invalid shop code or password.");
         }
@@ -136,7 +152,7 @@ export function Login({ onLogin, onNavigateToRegister, initialForgotMode = false
       onLogin();
     } catch (err: any) {
       if (err.message?.toLowerCase().includes("invalid login credentials")) {
-        setError("Invalid credentials. Please check your details and try again.");
+        setError("Wrong password or email. Please check and try again.");
       } else {
         setError(err.message || "An unexpected error occurred during sign in.");
       }

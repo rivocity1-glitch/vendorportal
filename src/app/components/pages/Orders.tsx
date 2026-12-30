@@ -22,7 +22,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { supabase } from "../../../lib/supabase";
-import { getLaneWorkers, getLanePickingTasks, LaneWorker, LanePickingTask } from "../../../services/laneWorkerService";
+import { getLaneWorkers, getVendorOwnerWorker, getLanePickingTasks, resolveTaskUnavailable, confirmOrderPacked, LaneWorker, LanePickingTask } from "../../../services/laneWorkerService";
 import { ContextualHelpButton } from "../ContextualHelpButton";
 
 const statusColors: Record<
@@ -43,6 +43,11 @@ const statusColors: Record<
     bg: "bg-[#EDE9FE]",
     text: "text-[#5B21B6]",
     dot: "bg-[#8B5CF6]",
+  },
+  Prepared: {
+    bg: "bg-[#ECFDF5]",
+    text: "text-[#047857]",
+    dot: "bg-[#2ECC71]",
   },
   Packed: {
     bg: "bg-[#CFFAFE]",
@@ -86,6 +91,7 @@ const tabs = [
   "Pending",
   "Accepted",
   "Preparing",
+  "Prepared",
   "Packed",
   "Out For Delivery",
   "Delivered",
@@ -115,12 +121,19 @@ const actionButtons: Record<string, { label: string; color: string }[]> = {
       color: "bg-[#06B6D4] hover:bg-[#0891B2] text-white",
     },
   ],
+  Prepared: [
+    {
+      label: "Mark Packed",
+      color: "bg-[#2ECC71] hover:bg-[#059669] text-[#0D0D0D]",
+    },
+  ],
 };
 
 const timelineStages = [
   "Pending",
   "Accepted",
   "Preparing",
+  "Prepared",
   "Packed",
   "Out For Delivery",
   "Delivered",
@@ -649,8 +662,11 @@ export function Orders() {
       setTypedItemsCache(groupedLaneItems);
 
       try {
-        const workers = await getLaneWorkers(currentVendorId);
-        setLaneWorkers(workers);
+        const [workers, ownerWorker] = await Promise.all([
+          getLaneWorkers(currentVendorId),
+          getVendorOwnerWorker(currentVendorId).catch(() => null),
+        ]);
+        setLaneWorkers(ownerWorker ? [...workers, ownerWorker] : workers);
 
         const laneTasks = await getLanePickingTasks(
           currentVendorId,
@@ -1584,7 +1600,8 @@ export function Orders() {
     if (items.length === 0) return false;
 
     return items.every((item) => {
-      return laneTasksByItem.get(item.id)?.status === "picked";
+      const status = laneTasksByItem.get(item.id)?.status;
+      return status === "picked" || status === "unavailable";
     });
   };
 
@@ -1594,11 +1611,8 @@ export function Orders() {
       const order = ordersList.find((row) => row.id === orderId);
       if (!order) throw new Error("Order context unavailable.");
 
-      const ownerWorkers = await getLaneWorkers(order.vendorId);
-      const ownerWorker = ownerWorkers.find((worker) => worker.is_owner);
-      if (!ownerWorker) {
-        throw new Error("Store owner worker is not available.");
-      }
+      // Retrieve (or initialize once) the owning Vendor's worker identity.
+      const ownerWorker = await getVendorOwnerWorker(order.vendorId);
 
       const { data: claimed, error: claimError } = await supabase.rpc(
         "claim_picker_order",
@@ -1610,16 +1624,31 @@ export function Orders() {
 
       if (claimError) throw claimError;
       if (claimed !== true) {
-        throw new Error("This order is already claimed by another Picker.");
+        throw new Error("This order is already claimed by another active Picker.");
       }
 
-      // claim_picker_order atomically claims the order and assigns all
-      // unfinished picking tasks to the same worker. Do not perform a second
-      // client-side task update that can fail after the claim has succeeded.
       await fetchLiveOrders(false);
     } catch (error: any) {
       console.error("Owner self-pick error:", error);
       alert(error?.message || "Unable to claim order for self-pick.");
+    } finally {
+      setAssigningLaneItemId(null);
+    }
+  };
+
+  const markLaneTaskUnavailable = async (orderItemId: string, taskId: string) => {
+    const reason = window.prompt("Enter reason why this item is unavailable (e.g., Out of stock):");
+    if (!reason || !reason.trim()) return;
+    try {
+      setAssigningLaneItemId(orderItemId);
+      const resolved = await resolveTaskUnavailable(taskId, reason);
+      if (!resolved) {
+        throw new Error("Could not mark this item unavailable. Refresh the order and check status.");
+      }
+      await fetchLiveOrders(false);
+    } catch (error: any) {
+      console.error("Owner mark unavailable error:", error);
+      alert(error?.message || "Unable to mark item unavailable.");
     } finally {
       setAssigningLaneItemId(null);
     }
@@ -2242,216 +2271,18 @@ export function Orders() {
       else if (
         action === "Mark Packed"
       ) {
-        // Packing is only allowed after every ordered item has a completed
-        // picking task. Lanes, racks and baskets are not prerequisites.
-        const { data: orderItems, error: orderItemsError } =
-          await supabase
-            .from("order_items")
-            .select("id, quantity")
-            .eq("order_id", orderId);
-
-        if (orderItemsError) throw orderItemsError;
-
-        const itemIds = (orderItems || []).map((item) => item.id);
-
-        if (itemIds.length === 0) {
-          throw new Error("This order has no items to pack.");
-        }
-
-        const currentVendorId = ordersList.find((order) => order.id === orderId)?.vendorId;
-        if (!currentVendorId) {
-          throw new Error("Order vendor context unavailable.");
-        }
-
-        // Repair legacy orders that are missing picking-task rows before checking completion.
-        const { error: repairTasksError } = await supabase.rpc("repair_vendor_order_picking_tasks", { p_order_id: orderId });
-        if (repairTasksError) throw repairTasksError;
-
-        const { data: pickingTasks, error: pickingTasksError } =
-          await supabase
-            .from("order_item_picking_tasks")
-            .select("order_item_id, status")
-            .eq("vendor_id", currentVendorId)
-            .in("order_item_id", itemIds);
-
-        if (pickingTasksError) throw pickingTasksError;
-
-        const pickedItemIds = new Set(
-          (pickingTasks || [])
-            .filter((task) => task.status === "picked")
-            .map((task) => task.order_item_id)
-        );
-
-        // The vendor is allowed to fulfil the picking step directly when no
-        // Picker worker has claimed the order. Preserve normal Picker checks
-        // whenever the order is assigned to a Picker.
-        const currentOrderForPicking = ordersList.find((order) => order.id === orderId);
-        const pickerHasClaimedOrder = Boolean(currentOrderForPicking?.pickerWorkerId);
-        const unpickedItemIds = itemIds.filter((itemId) => !pickedItemIds.has(itemId));
-
-        if (unpickedItemIds.length > 0 && pickerHasClaimedOrder) {
-          alert(
-            `${unpickedItemIds.length} item${unpickedItemIds.length === 1 ? "" : "s"} are still being picked. The assigned Picker must finish first.`
-          );
-          setActionLoading(null);
-          return;
-        }
-
-        // No Picker claim: vendor may mark all outstanding items picked in one
-        // action, then continue through the same pack/dispatch workflow.
-        if (unpickedItemIds.length > 0) {
-          const { data: vendorTasks, error: vendorTasksError } = await supabase
-            .from("order_item_picking_tasks")
-            .select("id, order_item_id")
-            .eq("vendor_id", currentVendorId)
-            .in("order_item_id", unpickedItemIds);
-          if (vendorTasksError) throw vendorTasksError;
-
-          const taskByItem = new Map(
-            (vendorTasks || []).map((task) => [task.order_item_id, task.id])
-          );
-          const missingTaskIds = unpickedItemIds.filter((itemId) => !taskByItem.has(itemId));
-          if (missingTaskIds.length > 0) {
-            throw new Error("Some picking tasks are missing. Refresh the order and try again.");
-          }
-
-          for (const itemId of unpickedItemIds) {
-            const taskId = taskByItem.get(itemId);
-            const { data: picked, error: pickError } = await supabase.rpc(
-              "mark_picker_task_picked",
-              { p_task_id: taskId }
-            );
-            if (pickError) throw pickError;
-            if (picked !== true) {
-              throw new Error("Could not mark an item picked. Refresh and check the order before retrying.");
-            }
-          }
-        }
-
-        const { data: orderData, error: orderError } =
-          await supabase
-            .from("orders")
-            .select(
-              "vendor_id"
-            )
-            .eq(
-              "id",
-              orderId
-            )
-            .single();
-
-        if (orderError) {
-          throw orderError;
-        }
-
-        const { data: assignmentsData, error: assignmentError } =
-          await supabase
-            .from("rider_vendor_assignments")
-            .select(
-              "rider_id"
-            )
-            .eq(
-              "vendor_id",
-              orderData.vendor_id
-            );
-
-        if (assignmentError) {
-          throw assignmentError;
-        }
-
-        const riderIds =
-          (assignmentsData || []).map(
-            (assignment) =>
-              assignment.rider_id
-          );
-
-        let assignedRider:
-          | { id: string }
-          | null = null;
-
-        if (riderIds.length > 0) {
-          const { data: availableRiders, error: riderError } =
-            await supabase
-              .from("riders")
-              .select("id")
-              .in(
-                "id",
-                riderIds
-              )
-              .eq(
-                "status",
-                "active"
-              )
-              .eq(
-                "availability_status",
-                "available"
-              );
-
-          if (riderError) {
-            throw riderError;
-          }
-
-          if (
-            availableRiders &&
-            availableRiders.length > 0
-          ) {
-            assignedRider =
-              availableRiders[0];
-          }
-        }
-
-        if (!assignedRider) {
+        // Explicit atomic packing confirmation via confirm_order_packed RPC.
+        // Verifies all items are picked/unavailable (NEVER silently overrides an
+        // active Picker's unfinished work), sets order_status='packed', assigns an
+        // available online rider when one exists, and logs who confirmed packing.
+        const packResult = await confirmOrderPacked(orderId);
+        if (!packResult?.rider_assigned) {
           alert(
             "Order packed. No available assigned rider is online, so the order remains packed until a rider becomes available."
           );
-
-          const { error: packedWithoutRiderError } = await supabase
-            .from("orders")
-            .update({ order_status: "packed", rider_id: null })
-            .eq("id", orderId);
-          if (packedWithoutRiderError) throw packedWithoutRiderError;
-
-          const { error: packedWithoutRiderTrackingError } = await supabase
-            .from("order_tracking")
-            .insert({
-              order_id: orderId,
-              status: "packed",
-              remarks: "Vendor packed order. Awaiting an available assigned rider.",
-            });
-          if (packedWithoutRiderTrackingError) throw packedWithoutRiderTrackingError;
-
-          await syncAllPortalData(false);
-          return;
         }
-
-        const { error: updateError } =
-          await supabase
-            .from("orders")
-            .update({
-              order_status: "packed",
-              rider_id: assignedRider.id,
-            })
-            .eq("id", orderId);
-
-        if (updateError) {
-          throw updateError;
-        }
-
-        const { error: trackingError } =
-          await supabase
-            .from("order_tracking")
-            .insert({
-              order_id:
-                orderId,
-              status:
-                "packed",
-              remarks:
-                "Order packed and verified by store",
-            });
-
-        if (trackingError) {
-          throw trackingError;
-        }
+        await syncAllPortalData(false);
+        return;
       }
 
       /* -------------------------------------------------------
@@ -3926,9 +3757,18 @@ export function Orders() {
                       <div>
                         <p className="text-xs font-black uppercase tracking-wide text-emerald-700">Order Picking</p>
                         <p className="text-xs text-muted-foreground mt-1">
-                          {selectedOrder.pickerWorkerId
-                            ? "This order has one Picker/worker. All items stay with that worker."
-                            : "No Picker has claimed this order yet."}
+                          {(() => {
+                            if (selectedOrder.orderStatus === "Prepared") {
+                              return "All items resolved. Ready for explicit packing confirmation.";
+                            }
+                            if (!selectedOrder.pickerWorkerId) {
+                              return "No Picker has claimed this order yet. You can handle picking yourself if no Picker is available.";
+                            }
+                            const claimedWorker = laneWorkers.find((w) => w.id === selectedOrder.pickerWorkerId);
+                            return claimedWorker?.is_owner
+                              ? "You (Vendor fallback) are handling picking for this order."
+                              : `Handled by Picker: ${claimedWorker?.worker_name || "Assigned Picker"}. Live progress updates automatically.`;
+                          })()}
                         </p>
                       </div>
                       {!selectedOrder.pickerWorkerId &&
@@ -3939,7 +3779,7 @@ export function Orders() {
                             onClick={() => selfPickOrder(selectedOrder.id)}
                             className="shrink-0 rounded-lg bg-[#10B981] hover:bg-[#059669] px-3 py-2 text-[10px] font-black text-white disabled:opacity-50"
                           >
-                            {assigningLaneItemId === selectedOrder.id ? "Claiming…" : "Self-pick Order"}
+                            {assigningLaneItemId === selectedOrder.id ? "Claiming…" : "Handle Picking Myself"}
                           </button>
                         )}
                     </div>
@@ -3969,8 +3809,10 @@ export function Orders() {
                             <span className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Picking</span>
                             {laneTask?.status === "picked" ? (
                               <span className="text-[10px] font-bold text-emerald-700">Picked</span>
+                            ) : laneTask?.status === "unavailable" ? (
+                              <span className="text-[10px] font-bold text-amber-700">Unavailable</span>
                             ) : laneTask ? (
-                              <span className="text-[10px] font-bold text-amber-700">Waiting to pick</span>
+                              <span className="text-[10px] font-bold text-slate-600">Waiting to pick</span>
                             ) : (
                               <span className="text-[10px] font-semibold text-muted-foreground">Task not created</span>
                             )}
@@ -3983,18 +3825,34 @@ export function Orders() {
                             </p>
                           )}
 
+                          {laneTask?.status === "unavailable" && laneTask.resolution_note && (
+                            <p className="mt-1 text-[10px] text-amber-700">
+                              Reason: {laneTask.resolution_note}
+                            </p>
+                          )}
+
                           {laneTask &&
-                            laneTask.status !== "picked" &&
+                            laneTask.status === "assigned" &&
                             laneWorker?.is_owner &&
                             selectedOrder.pickerWorkerId === laneWorker.id && (
-                              <button
-                                type="button"
-                                disabled={assigningLaneItemId === item.id}
-                                onClick={() => markLaneTaskPicked(item.id, selectedOrder.id, laneTask.id)}
-                                className="mt-2 h-8 w-full rounded-md bg-[#10B981] hover:bg-[#059669] text-white text-[10px] font-bold disabled:opacity-50"
-                              >
-                                {assigningLaneItemId === item.id ? "Picking…" : "Owner Mark Picked"}
-                              </button>
+                              <div className="mt-2 flex gap-2">
+                                <button
+                                  type="button"
+                                  disabled={assigningLaneItemId === item.id}
+                                  onClick={() => markLaneTaskPicked(item.id, selectedOrder.id, laneTask.id)}
+                                  className="h-8 flex-1 rounded-md bg-[#10B981] hover:bg-[#059669] text-white text-[10px] font-bold disabled:opacity-50"
+                                >
+                                  {assigningLaneItemId === item.id ? "Picking…" : "Mark Picked"}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={assigningLaneItemId === item.id}
+                                  onClick={() => markLaneTaskUnavailable(item.id, laneTask.id)}
+                                  className="h-8 rounded-md border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 px-2.5 text-[10px] font-bold disabled:opacity-50"
+                                >
+                                  Unavailable
+                                </button>
+                              </div>
                             )}
                         </div>
                       </div>
