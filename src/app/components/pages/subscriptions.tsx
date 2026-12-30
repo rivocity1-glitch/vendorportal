@@ -753,7 +753,10 @@ export default function Subscriptions() {
             const activeTerm = Boolean(subscription && currentEnd > currentTime);
             const renewalWindow = activeTerm && currentEnd - currentTime <= 5 * 24 * 60 * 60 * 1000;
             const termLocked = activeTerm && (!renewalWindow || plan.name !== 'basic');
-            if (termLocked) {
+            if (activeTerm && renewalWindow && plan.name === 'basic') {
+              buttonText = 'Renew Basic Plan';
+              disabled = false;
+            } else if (termLocked) {
               buttonText = renewalWindow ? 'Renewal: Basic Only' : 'Available Near Expiry';
               disabled = true;
             }
