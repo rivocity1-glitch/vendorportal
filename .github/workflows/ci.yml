@@ -4,9 +4,6 @@ on:
   push:
     branches:
       - main
-      - feature/vendor-subscription-notification-fixes
-      - work/vendor-portal-hardening
-      - fix/platform-readiness-2026-12
   pull_request:
     branches:
       - main

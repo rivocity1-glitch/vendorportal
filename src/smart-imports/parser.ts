@@ -107,7 +107,6 @@ export function parseInvoiceLines(lines: string[]): ParsedProduct[] {
           costPrice: isNaN(costPrice as number) ? null : costPrice,
           expiry: expiryDate || null,
           batch: batchNumber || null,
-          manufacturer: null,
           rawText: originalLine,
           barcode: barcode || null,
           sku: null,
