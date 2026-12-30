@@ -716,6 +716,10 @@ export default function Subscriptions() {
           {/* SYSTEM CATALOG ENGINES */}
           {catalog.map((plan) => {
             const isActivePlan = subscription?.plan_name === plan.name && subscription?.subscription_type !== 'trial';
+            const remainingForPlan = subscription?.end_date
+              ? Math.ceil((new Date(subscription.end_date).getTime() - currentTime) / (1000 * 60 * 60 * 24))
+              : 0;
+            const renewalWindowOpen = Boolean(subscription?.end_date) && remainingForPlan > 0 && remainingForPlan <= 5;
             
             if (plan.isComingSoon) {
               return (
@@ -739,15 +743,22 @@ export default function Subscriptions() {
             let buttonText = 'Upgrade Plan';
             let disabled = isActivePlan;
 
-            if (isActivePlan) {
+            if (isActivePlan && !renewalWindowOpen) {
               buttonText = 'Current Plan';
+            } else if (isActivePlan && renewalWindowOpen && plan.name === 'basic') {
+              buttonText = 'Renew Basic — ₹499';
+              disabled = actionLoading;
             } else if (plan.name === 'free') {
               buttonText = subscription?.subscription_type === 'trial'
                 ? (subscription?.trial_decision === 'free' ? 'Selected Free Plan' : 'Stay on Free after Trial') 
                 : 'Downgrade to Free';
               disabled = (subscription?.subscription_type === 'trial' && subscription?.trial_decision === 'free') || actionLoading;
             } else if (subscription?.subscription_type === 'trial' && plan.name === 'basic') {
-              buttonText = subscription?.trial_decision === 'basic' ? 'Basic Processing' : 'Continue with Basic';
+              buttonText = renewalWindowOpen ? 'Continue with Basic' : 'Available in Final 5 Days';
+              disabled = !renewalWindowOpen || actionLoading;
+            } else if (subscription?.end_date && remainingForPlan > 5) {
+              buttonText = 'Available in Final 5 Days';
+              disabled = true;
             }
             const currentEnd = subscription?.end_date ? new Date(subscription.end_date).getTime() : 0;
             const activeTerm = Boolean(subscription && currentEnd > currentTime);
@@ -1008,7 +1019,7 @@ export default function Subscriptions() {
             <div className="px-6 pb-5">
               <div className="bg-amber-50 border border-amber-100 rounded-xl p-4">
                 <p className="text-sm font-semibold text-slate-800 leading-relaxed">
-                  Subscription ending soon, make payment to continue using RivoCity Vendor Portal.
+                  Your subscription ends soon. Submit your ₹499 Basic renewal during this final five-day window to keep the paid plan after the current term ends. If no renewal is approved by expiry, your account automatically moves to the Free plan with 5% commission.
                 </p>
                 <p className="text-xs text-slate-500 mt-2 leading-relaxed">
                   Your current subscription expires in{' '}
