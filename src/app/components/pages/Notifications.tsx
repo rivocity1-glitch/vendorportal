@@ -33,6 +33,22 @@ const typeConfig: Record<string, { label: string; icon: any; color: string; bg: 
 
 const fallbackConfig = { label: "System", icon: Bell, color: "text-zinc-500", bg: "bg-zinc-50 dark:bg-zinc-900/50 border-zinc-100 dark:border-zinc-800" };
 
+// Order alerts are intentionally excluded from this inbox. They remain visible
+// in the dedicated Orders page; check both the notification type and metadata
+// so legacy/new order event names cannot leak into the general inbox.
+const isIncomingOrderNotification = (item: Partial<NotificationItem> | null | undefined) => {
+  if (!item) return false;
+  const type = String(item.type || "").toLowerCase();
+  const metadata = item.metadata && typeof item.metadata === "object" ? item.metadata : {};
+  const title = String(item.title || "").toLowerCase();
+  return type === "order" ||
+    type === "inventory" ||
+    type.includes("order") ||
+    metadata.entity_type === "order" ||
+    Boolean(metadata.order_id) ||
+    title.includes("new order received");
+};
+
 export function Notifications() {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [activeFilter, setActiveFilter] = useState<string>("All");
@@ -67,7 +83,7 @@ export function Notifications() {
 
       const result = await notificationService.fetchNotifications(vendorProfile.id, "vendor", 1, 100);
       if (result.success && result.data) {
-        setNotifications(result.data.filter((item: NotificationItem) => item.type !== 'order'));
+        setNotifications(result.data.filter((item: NotificationItem) => !isIncomingOrderNotification(item)));
       }
     } catch (err) {
       console.error("Failed to compile notifications stack:", err);
@@ -86,7 +102,7 @@ export function Notifications() {
 
     notificationSync.startNotificationSync(vendorId, "vendor", {
       onInsert: (incoming: any) => {
-        if (incoming?.type === 'order') return;
+        if (isIncomingOrderNotification(incoming)) return;
         setNotifications(prev => {
           if (prev.some(item => item.id === incoming.id)) return prev;
           return [incoming as NotificationItem, ...prev];
@@ -97,7 +113,7 @@ export function Notifications() {
         setTimeout(() => setNewNotificationId(null), 3000);
       },
       onUpdate: (incoming: any) => {
-        if (incoming?.type === 'order') { setNotifications(prev => prev.filter(item => item.id !== incoming.id)); return; }
+        if (isIncomingOrderNotification(incoming)) { setNotifications(prev => prev.filter(item => item.id !== incoming.id)); return; }
         setNotifications(prev => prev.map(item => item.id === incoming.id ? { ...item, ...incoming } : item));
       },
       onDelete: (incoming: any) => {
