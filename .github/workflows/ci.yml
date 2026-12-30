@@ -29,3 +29,9 @@ jobs:
         run: npm ci
       - name: Build
         run: npm run build
+      - name: Verify subscription expiry migration is included
+        run: |
+          test -f supabase/migrations/20261230100000_finalize_expired_vendor_subscriptions.sql
+          grep -q "finalize_expired_vendor_trial" supabase/migrations/20261230100000_finalize_expired_vendor_subscriptions.sql
+          grep -q "process_expired_vendor_subscriptions" supabase/migrations/20261230100000_finalize_expired_vendor_subscriptions.sql
+          grep -q "cron.schedule" supabase/migrations/20261230100000_finalize_expired_vendor_subscriptions.sql
