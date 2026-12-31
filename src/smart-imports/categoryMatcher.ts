@@ -13,10 +13,10 @@ const CATEGORY_KEYWORDS: Record<string, string[]> = {
   'Butter & Ghee': ['butter', 'ghee', 'makhan', 'makhhan'],
   'Cheese': ['cheese'],
   'Dairy': ['dairy product', 'condensed milk', 'whey', 'khoya', 'mawa'],
-  'Skin Care': ['face wash', 'skin cream', 'moisturizer', 'sunscreen', 'serum'],
+  'Skin Care': ['face wash', 'facewash', 'facial cleanser', 'purifying neem', 'acno fight', 'skin cream', 'moisturizer', 'sunscreen', 'serum'],
   'Hair Care': ['shampoo', 'hair oil', 'conditioner', 'hair color'],
   'Oral Care': ['toothpaste', 'toothbrush', 'mouthwash', 'dental floss'],
-  'Bath & Body Care': ['soap', 'body wash', 'body lotion', 'handwash'],
+  'Bath & Body Care': ['hand wash', 'handwash', 'hand soap', 'body soap', 'bathing bar', 'bath soap', 'beauty bar', 'soap', 'body wash', 'body lotion', 'dettol', 'lifebuoy', 'lux', 'dove'],
   'Deodorants & Fragrances': ['deodorant', 'perfume', 'body spray', 'fragrance'],
   'Makeup & Cosmetics': ['makeup', 'lipstick', 'foundation', 'mascara', 'nail polish'],
   'Feminine Hygiene': ['sanitary pad', 'sanitary napkin', 'tampon', 'menstrual cup'],
@@ -67,7 +67,7 @@ const CATEGORY_KEYWORDS: Record<string, string[]> = {
   'Baby Food & Formula': ['baby food', 'infant formula', 'baby cereal', 'infant food'],
   'Diapers & Wipes': ['diaper', 'diapers', 'baby wipes'],
   'Laundry & Detergents': ['detergent', 'washing powder', 'fabric softener', 'laundry'],
-  'Dishwash & Kitchen Cleaners': ['dishwash', 'dish wash', 'dishwashing liquid'],
+  'Dishwash & Kitchen Cleaners': ['dishwash', 'dish wash', 'dishwashing liquid', 'dishwash bar', 'dishwashing bar', 'vim', 'exo'],
   'Home & Surface Cleaners': ['floor cleaner', 'surface cleaner', 'phenyl', 'disinfectant'],
   'Cookware & Bakeware': ['cookware', 'bakeware', 'frying pan', 'pressure cooker'],
   'Kitchen Tools & Utensils': ['utensil', 'spoon', 'plate', 'knife', 'kitchen tool'],
@@ -90,10 +90,8 @@ function normalizeText(text: string): string {
   if (!text) return '';
   return text
     .toLowerCase()
-    .replace(/aa/g, 'a')
-    .replace(/sh/g, 's')
-    .replace(/[^\w\s]/g, '')
-    .replace(/\s+/g, ' ')
+    .replace(/[^\\w\\s]/g, ' ')
+    .replace(/\\s+/g, ' ')
     .trim();
 }
 
@@ -131,35 +129,37 @@ function levenshteinDistance(s1: string, s2: string): number {
  */
 function calculateScore(normalizedName: string, keywords: string[]): number {
   if (!normalizedName) return 0;
-  
-  let matches = 0;
+
   const nameTokens = normalizedName.split(' ');
+  let bestScore = 0;
 
-  for (const keyword of keywords) {
-    const normalizedKeyword = keyword.toLowerCase();
+  for (const rawKeyword of keywords) {
+    const keyword = normalizeText(rawKeyword);
+    if (!keyword) continue;
 
-    // Direct substring hit
-    if (normalizedName.includes(normalizedKeyword)) {
-      matches += 2;
+    const keywordTokens = keyword.split(' ');
+    const isPhrase = keywordTokens.length > 1;
+    const exactPhrase = isPhrase
+      ? (` ${normalizedName} `).includes(` ${keyword} `)
+      : nameTokens.includes(keyword);
+
+    if (exactPhrase) {
+      const specificity = keywordTokens.length > 1 ? 30 + keywordTokens.length * 8 : 24;
+      bestScore = Math.max(bestScore, specificity);
+      continue;
     }
 
-    // Exact or typo-tolerant token evaluation
-    for (const token of nameTokens) {
-      if (token === normalizedKeyword) {
-        matches += 3;
-      } else if (token.length >= 4 && normalizedKeyword.length >= 4) {
-        const dist = levenshteinDistance(token, normalizedKeyword);
-        if (dist <= 1) { // 1 character typo allowed
-          matches += 2;
-        }
-      }
+    // Permit only conservative one-character tolerance for long, distinctive terms.
+    // Short words such as "bar", "vim", "soap", and "spice" must never fuzzy-match.
+    if (!isPhrase && keyword.length >= 6) {
+      const fuzzyMatch = nameTokens.some(token =>
+        token.length >= 6 && levenshteinDistance(token, keyword) === 1
+      );
+      if (fuzzyMatch) bestScore = Math.max(bestScore, 18);
     }
   }
 
-  if (matches === 0) return 0;
-
-  // Scale score smoothly up to 100
-  return Math.min(Math.round((matches / (Math.sqrt(nameTokens.length) + 1)) * 30), 100);
+  return Math.min(bestScore, 100);
 }
 
 /**
