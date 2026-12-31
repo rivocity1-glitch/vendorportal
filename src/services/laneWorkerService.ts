@@ -1,6 +1,6 @@
 import { supabase } from "../lib/supabase";
 
-export interface LaneWorker { id:string; worker_name:string; status:string; auth_user_id:string; is_owner?:boolean; }
+export interface LaneWorker { id:string; worker_name:string; status:string; auth_user_id:string; is_owner?:boolean; link_pending?:boolean; }
 export interface LanePickingTask { id:string; order_item_id:string; vendor_id:string; worker_id:string|null; quantity:number; status:string; assigned_at:string; picked_at:string|null; }
 export interface PickerCandidate { id:string; full_name:string; city:string; locality:string|null; latitude:number|null; longitude:number|null; availability_status:string; application_status:string; distanceKm:number|null; }
 export interface PickerVendorRequest { id:string; picker_id:string; vendor_id:string; status:string; requested_at:string; responded_at:string|null; }
