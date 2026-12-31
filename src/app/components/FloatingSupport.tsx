@@ -30,7 +30,7 @@ export function FloatingSupport({ onNavigate }: FloatingSupportProps) {
   };
 
   return (
-    <div className="fixed bottom-5 right-5 z-[100]">
+    <div className="vendor-floating-group fixed bottom-5 right-5 z-[100]">
       {open && (
         <div className="absolute bottom-16 right-0 w-72 overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
           <div className="flex items-center gap-3 border-b border-border px-4 py-3">
@@ -112,7 +112,7 @@ export function FloatingSupport({ onNavigate }: FloatingSupportProps) {
         onClick={() => setOpen(value => !value)}
         aria-label={open ? "Close support menu" : "Open Rivo support"}
         aria-expanded={open}
-        className="flex h-14 w-14 items-center justify-center rounded-full bg-[#10B981] text-white shadow-xl shadow-[#10B981]/30 transition-all duration-200 hover:scale-105 hover:bg-[#059669] focus:outline-none focus:ring-4 focus:ring-[#10B981]/20"
+        className="vendor-floating-reveal flex h-14 w-14 items-center justify-center rounded-full bg-[#10B981] text-white shadow-xl shadow-[#10B981]/30 transition-all duration-200 hover:scale-105 hover:bg-[#059669] focus:outline-none focus:ring-4 focus:ring-[#10B981]/20"
       >
         {open ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" />}
       </button>
