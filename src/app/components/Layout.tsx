@@ -31,7 +31,24 @@ interface NotificationItem {
   title: string;
   created_at: string;
   is_read: boolean;
+  type?: string;
+  metadata?: Record<string, any> | null;
   icon_type?: string;
+}
+
+function isIncomingOrderNotification(item: Partial<NotificationItem> | null | undefined): boolean {
+  if (!item) return false;
+  const type = String(item.type || "").toLowerCase();
+  const title = String(item.title || "").toLowerCase();
+  const metadata = item.metadata && typeof item.metadata === "object" ? item.metadata : {};
+  return type === "order" ||
+    type.includes("order") ||
+    String(metadata.entity_type || "").toLowerCase() === "order" ||
+    Boolean(metadata.order_id) ||
+    title.includes("new order received") ||
+    title.startsWith("order update") ||
+    title.includes("order cancelled") ||
+    title.includes("order packed");
 }
 
 const navItems = [
@@ -151,7 +168,9 @@ export function Layout({ currentPage, onNavigate, onLogout, isDark, onToggleThem
         };
 
         notificationSync.startNotificationSync(vendorProfile.id, "vendor", {
-          onInsert: () => {
+          onInsert: (incoming: any) => {
+            // New orders are counted and surfaced by the Orders page only.
+            if (isIncomingOrderNotification(incoming)) return;
             setAnimateBell(true);
             setTimeout(() => setAnimateBell(false), 500);
             refreshNotificationsData();
