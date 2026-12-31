@@ -35,16 +35,18 @@ export function PushNotificationButton({
   };
 
   return (
-    <div className={`${className} flex max-w-[min(92vw,22rem)] items-center gap-2 rounded-xl border border-emerald-200 bg-white p-2 shadow-lg`}>
-      <button
-        type="button"
-        onClick={() => void enable()}
-        disabled={busy}
-        className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-60"
-      >
-        {busy ? "Enabling…" : "Enable push notifications"}
-      </button>
-      {message && <span role="status" className="max-w-48 text-[11px] text-slate-600">{message}</span>}
+    <div className={`${className} vendor-floating-group`}>
+      <div className="vendor-floating-reveal flex max-w-[min(92vw,22rem)] items-center gap-2 rounded-xl border border-emerald-200 bg-white p-2 shadow-lg">
+        <button
+          type="button"
+          onClick={() => void enable()}
+          disabled={busy}
+          className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-60"
+        >
+          {busy ? "Enabling…" : "Enable push notifications"}
+        </button>
+        {message && <span role="status" className="max-w-48 text-[11px] text-slate-600">{message}</span>}
+      </div>
     </div>
   );
 }
