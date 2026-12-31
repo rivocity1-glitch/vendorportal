@@ -98,7 +98,13 @@ export default function App() {
   const [currentPage, setCurrentPage] = useState<Page>(getInitialPage());
   const [startLoginInForgotMode, setStartLoginInForgotMode] = useState(false);
   const [pageParams, setPageParams] = useState<any>(null);
-  const [isDark, setIsDark] = useState(false);
+  const [isDark, setIsDark] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("rivo_vendor_theme") === "dark";
+    } catch {
+      return false;
+    }
+  });
   const [activeVendor, setActiveVendor] = useState<VendorMetaState | null>(null);
 
   useEffect(() => {
@@ -107,6 +113,12 @@ export default function App() {
       root.classList.add("dark");
     } else {
       root.classList.remove("dark");
+    }
+
+    try {
+      localStorage.setItem("rivo_vendor_theme", isDark ? "dark" : "light");
+    } catch (error) {
+      console.warn("Could not persist vendor theme preference:", error);
     }
   }, [isDark]);
 
@@ -366,7 +378,7 @@ export default function App() {
         return (
           <Settings
             isDark={isDark}
-            onToggleTheme={() => setIsDark(!isDark)}
+            onToggleTheme={() => setIsDark(current => !current)}
             onNavigate={handleNavigate}
           />
         );
@@ -422,7 +434,7 @@ export default function App() {
       onNavigate={handleNavigate}
       onLogout={handleLogout}
       isDark={isDark}
-      onToggleTheme={() => setIsDark(!isDark)}
+      onToggleTheme={() => setIsDark(current => !current)}
       vendorMeta={activeVendor}
     >
       {renderPage()}
