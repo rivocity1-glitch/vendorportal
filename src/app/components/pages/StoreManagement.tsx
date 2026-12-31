@@ -1738,7 +1738,7 @@ export default function StoreManagement() {
                     onChange={
                       handlePrimaryCategoryChange
                     }
-                    className="w-full h-10 px-3 bg-white dark:bg-slate-955 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:border-emerald-500 text-slate-900 dark:text-white"
+                    className="w-full h-10 px-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:border-emerald-500 text-slate-900 dark:text-white"
                   >
                     <option
                       value=""
@@ -1783,12 +1783,12 @@ export default function StoreManagement() {
                       )
                     }
                     placeholder="Search Categories"
-                    className="w-full h-10 pl-9 pr-3 bg-white dark:bg-slate-955 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:border-emerald-500 text-slate-900 dark:text-white"
+                    className="w-full h-10 pl-9 pr-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:border-emerald-500 text-slate-900 dark:text-white"
                   />
 
                 </div>
 
-                <div className="max-h-40 overflow-y-auto border border-slate-100 dark:border-slate-900 bg-white dark:bg-slate-955 rounded-xl p-3 grid grid-cols-2 gap-2 scrollbar-thin">
+                <div className="max-h-40 overflow-y-auto border border-slate-100 dark:border-slate-900 bg-white dark:bg-slate-900 rounded-xl p-3 grid grid-cols-2 gap-2 scrollbar-thin">
 
                   {filteredAvailableCategories.length > 0 ? (
                     filteredAvailableCategories.map(
@@ -1861,7 +1861,7 @@ export default function StoreManagement() {
                             className={`text-xs font-medium px-3 py-1.5 rounded-xl border flex items-center gap-1.5 transition-all select-none ${
                               isPrimary
                                 ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 font-bold'
-                                : 'bg-white dark:bg-slate-955 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800'
+                                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800'
                             }`}
                           >
                             <Tag
@@ -2029,7 +2029,7 @@ export default function StoreManagement() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-3 rounded-xl bg-white p-3.5 dark:bg-slate-955 border border-slate-200/60 dark:border-slate-800">
+              <div className="flex items-center gap-3 rounded-xl bg-white p-3.5 dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800">
 
                 <Clock className="h-5 w-5 text-emerald-500 shrink-0" />
 
@@ -2270,7 +2270,7 @@ export default function StoreManagement() {
                                     .value
                                 )
                               }
-                              className="rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-900 dark:border-slate-800 dark:bg-slate-955 dark:text-white"
+                              className="rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-white"
                             />
 
                           </div>
@@ -2298,7 +2298,7 @@ export default function StoreManagement() {
                                     .value
                                 )
                               }
-                              className="rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-900 dark:border-slate-800 dark:bg-slate-955 dark:text-white"
+                              className="rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-white"
                             />
 
                           </div>
