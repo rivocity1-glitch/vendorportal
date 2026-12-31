@@ -448,7 +448,7 @@ export default function InvoiceManagement() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
           <button
             onClick={() => setSelectedInvoiceId(null)}
-            className="inline-flex items-center gap-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors self-start"
+            className="inline-flex items-center gap-2 text-sm font-medium text-gray-600 dark:text-slate-300 hover:text-gray-900 transition-colors self-start"
           >
             <ArrowLeft className="w-4 h-4" /> Back to Invoices
           </button>
@@ -463,15 +463,15 @@ export default function InvoiceManagement() {
         </div>
 
         {/* Professional Printable Vendor GST Tax Invoice Sheet */}
-        <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6 md:p-10 space-y-8 print:border-none print:shadow-none print:p-0">
+        <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-700 shadow-sm p-6 md:p-10 space-y-8 print:border-none print:shadow-none print:p-0">
           
           {/* Header Title */}
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-gray-200 pb-6 gap-4">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-gray-200 dark:border-slate-700 pb-6 gap-4">
             <div>
               <div className="inline-flex items-center gap-2 px-2.5 py-1 bg-indigo-50 text-indigo-700 rounded-md text-xs font-semibold uppercase tracking-wider mb-2">
                 <ShieldCheck className="w-3.5 h-3.5" /> Vendor Tax Invoice
               </div>
-              <h1 className="text-2xl font-bold text-gray-900 tracking-tight">
+              <h1 className="text-2xl font-bold text-gray-900 dark:text-slate-100 tracking-tight">
                 {sellerDetails?.shop_name || sellerDetails?.store_name || sellerDetails?.business_name || 'Vendor GST Invoice'}
               </h1>
             </div>
@@ -487,90 +487,90 @@ export default function InvoiceManagement() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-sm">
             
             {/* Seller Details */}
-            <div className="p-4 rounded-lg bg-gray-50/70 border border-gray-100 space-y-1.5">
+            <div className="p-4 rounded-lg bg-gray-50/70 border border-gray-100 dark:border-slate-700 space-y-1.5">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">
                 <Building2 className="w-3.5 h-3.5" /> Seller Details
               </div>
-              <p className="font-semibold text-gray-900">
+              <p className="font-semibold text-gray-900 dark:text-slate-100">
                 {formatVal(sellerDetails?.shop_name || sellerDetails?.store_name || sellerDetails?.business_name)}
               </p>
               {sellerDetails?.owner_name && (
-                <p className="text-gray-600">Owner: {sellerDetails.owner_name}</p>
+                <p className="text-gray-600 dark:text-slate-300">Owner: {sellerDetails.owner_name}</p>
               )}
-              <p className="text-gray-600">{formatVal(sellerDetails?.address)}</p>
-              <p className="text-gray-600">Phone: {formatVal(sellerDetails?.phone)}</p>
-              <p className="text-gray-600">Email: {formatVal(sellerDetails?.email)}</p>
+              <p className="text-gray-600 dark:text-slate-300">{formatVal(sellerDetails?.address)}</p>
+              <p className="text-gray-600 dark:text-slate-300">Phone: {formatVal(sellerDetails?.phone)}</p>
+              <p className="text-gray-600 dark:text-slate-300">Email: {formatVal(sellerDetails?.email)}</p>
               <div className="pt-1 border-t border-gray-200/60 mt-2 space-y-1 text-xs">
-                <p><span className="font-medium text-gray-700">GSTIN:</span> {formatVal(sellerDetails?.gstin)}</p>
-                <p><span className="font-medium text-gray-700">FSSAI Number:</span> {formatVal(sellerDetails?.fssai_number || sellerDetails?.fssai)}</p>
+                <p><span className="font-medium text-gray-700 dark:text-slate-300">GSTIN:</span> {formatVal(sellerDetails?.gstin)}</p>
+                <p><span className="font-medium text-gray-700 dark:text-slate-300">FSSAI Number:</span> {formatVal(sellerDetails?.fssai_number || sellerDetails?.fssai)}</p>
               </div>
             </div>
 
             {/* Buyer Details */}
-            <div className="p-4 rounded-lg bg-gray-50/70 border border-gray-100 space-y-1.5">
+            <div className="p-4 rounded-lg bg-gray-50/70 border border-gray-100 dark:border-slate-700 space-y-1.5">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">
                 <User className="w-3.5 h-3.5" /> Buyer Details
               </div>
-              <p className="font-semibold text-gray-900">
+              <p className="font-semibold text-gray-900 dark:text-slate-100">
                 {formatVal(buyerDetails?.customer_name || buyerDetails?.name)}
               </p>
-              <p className="text-gray-600">
+              <p className="text-gray-600 dark:text-slate-300">
                 {formatVal(buyerDetails?.address_line1)}
               </p>
               {buyerDetails?.address_line2 && (
-                <p className="text-gray-600">{buyerDetails.address_line2}</p>
+                <p className="text-gray-600 dark:text-slate-300">{buyerDetails.address_line2}</p>
               )}
               {buyerDetails?.landmark && (
-                <p className="text-gray-500 text-xs italic">Landmark: {buyerDetails.landmark}</p>
+                <p className="text-gray-500 dark:text-slate-400 text-xs italic">Landmark: {buyerDetails.landmark}</p>
               )}
-              <p className="text-gray-600">
+              <p className="text-gray-600 dark:text-slate-300">
                 {[
                   buyerDetails?.city,
                   buyerDetails?.state,
                 ].filter(Boolean).join(', ')}
                 {buyerDetails?.pin_code ? ` - ${buyerDetails.pin_code}` : ''}
               </p>
-              <p className="text-gray-600">
+              <p className="text-gray-600 dark:text-slate-300">
                 Phone: {formatVal(buyerDetails?.phone)}
               </p>
-              <p className="text-gray-600">
+              <p className="text-gray-600 dark:text-slate-300">
                 Email: {formatVal(buyerDetails?.email)}
               </p>
               {buyerDetails?.gstin && (
                 <p className="pt-1 border-t border-gray-200/60 mt-2 text-xs">
-                  <span className="font-medium text-gray-700">GSTIN:</span> {buyerDetails.gstin}
+                  <span className="font-medium text-gray-700 dark:text-slate-300">GSTIN:</span> {buyerDetails.gstin}
                 </p>
               )}
             </div>
 
             {/* Invoice Details */}
-            <div className="p-4 rounded-lg bg-gray-50/70 border border-gray-100 space-y-2">
+            <div className="p-4 rounded-lg bg-gray-50/70 border border-gray-100 dark:border-slate-700 space-y-2">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">
                 <Hash className="w-3.5 h-3.5" /> Invoice Details
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-500">Invoice Number:</span>
-                <span className="font-semibold text-gray-900">{formatVal(selectedInvoice.invoice_number)}</span>
+                <span className="text-gray-500 dark:text-slate-400">Invoice Number:</span>
+                <span className="font-semibold text-gray-900 dark:text-slate-100">{formatVal(selectedInvoice.invoice_number)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-500">Order Number:</span>
-                <span className="font-medium text-gray-900">{formatVal(selectedInvoice.order?.order_number)}</span>
+                <span className="text-gray-500 dark:text-slate-400">Order Number:</span>
+                <span className="font-medium text-gray-900 dark:text-slate-100">{formatVal(selectedInvoice.order?.order_number)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-500">Invoice Date:</span>
-                <span className="font-medium text-gray-900">
+                <span className="text-gray-500 dark:text-slate-400">Invoice Date:</span>
+                <span className="font-medium text-gray-900 dark:text-slate-100">
                   {new Date(selectedInvoice.created_at).toLocaleDateString()}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-500">Payment Method:</span>
-                <span className="font-medium text-gray-900 capitalize">
+                <span className="text-gray-500 dark:text-slate-400">Payment Method:</span>
+                <span className="font-medium text-gray-900 dark:text-slate-100 capitalize">
                   {formatVal(selectedInvoice.order?.payment_method)}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-500">Payment Status:</span>
-                <span className="font-medium text-gray-900 capitalize">
+                <span className="text-gray-500 dark:text-slate-400">Payment Status:</span>
+                <span className="font-medium text-gray-900 dark:text-slate-100 capitalize">
                   {formatVal(selectedInvoice.order?.payment_status)}
                 </span>
               </div>
@@ -583,10 +583,10 @@ export default function InvoiceManagement() {
             <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-400">
               Product Details
             </h3>
-            <div className="border border-gray-200 rounded-lg overflow-x-auto">
+            <div className="border border-gray-200 dark:border-slate-700 rounded-lg overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs whitespace-nowrap">
                 <thead>
-                  <tr className="bg-gray-50 border-b border-gray-200 font-semibold text-gray-600 uppercase tracking-wider">
+                  <tr className="bg-gray-50 dark:bg-slate-800 border-b border-gray-200 dark:border-slate-700 font-semibold text-gray-600 dark:text-slate-300 uppercase tracking-wider">
                     <th className="py-3 px-3 min-w-[200px]">Product</th>
                     <th className="py-3 px-3">HSN Code</th>
                     <th className="py-3 px-3">Batch</th>
@@ -603,10 +603,10 @@ export default function InvoiceManagement() {
                     <th className="py-3 px-3 text-right">Line Total</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-200 text-gray-700">
+                <tbody className="divide-y divide-gray-200 text-gray-700 dark:text-slate-300">
                   {computedItems.map((item, idx) => (
                     <tr key={item.id || idx} className="hover:bg-gray-50/50">
-                      <td className="py-3 px-3 font-medium text-gray-900 whitespace-normal min-w-[200px]">{formatVal(item.product_name)}</td>
+                      <td className="py-3 px-3 font-medium text-gray-900 dark:text-slate-100 whitespace-normal min-w-[200px]">{formatVal(item.product_name)}</td>
                       <td className="py-3 px-3">{formatVal(item.hsn_code)}</td>
                       <td className="py-3 px-3">{formatVal(item.batch_number)}</td>
                       <td className="py-3 px-3">{formatVal(item.expiry_date)}</td>
@@ -627,7 +627,7 @@ export default function InvoiceManagement() {
                       <td className="py-3 px-3 text-right">
                         {item.hasIgst ? `₹${item.igstVal.toFixed(2)} (${item.gstRate}%)` : '-'}
                       </td>
-                      <td className="py-3 px-3 text-right font-semibold text-gray-900">
+                      <td className="py-3 px-3 text-right font-semibold text-gray-900 dark:text-slate-100">
                         {formatVal(item.lineTotal, true)}
                       </td>
                     </tr>
@@ -643,10 +643,10 @@ export default function InvoiceManagement() {
               <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-400">
                 Additional Information
               </h3>
-              <div className="border border-gray-200 rounded-lg overflow-x-auto">
+              <div className="border border-gray-200 dark:border-slate-700 rounded-lg overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs whitespace-nowrap">
                   <thead>
-                    <tr className="bg-gray-50 border-b border-gray-200 font-semibold text-gray-600 uppercase tracking-wider">
+                    <tr className="bg-gray-50 dark:bg-slate-800 border-b border-gray-200 dark:border-slate-700 font-semibold text-gray-600 dark:text-slate-300 uppercase tracking-wider">
                       <th className="py-2.5 px-3 min-w-[200px]">Product</th>
                       <th className="py-2.5 px-3">Manufacturer</th>
                       <th className="py-2.5 px-3">Barcode</th>
@@ -664,10 +664,10 @@ export default function InvoiceManagement() {
                       <th className="py-2.5 px-3">Packing</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-200 text-gray-700">
+                  <tbody className="divide-y divide-gray-200 text-gray-700 dark:text-slate-300">
                     {computedItems.map((item, idx) => (
                       <tr key={`add-${item.id || idx}`} className="hover:bg-gray-50/50">
-                        <td className="py-2.5 px-3 font-medium text-gray-900 whitespace-normal min-w-[200px]">{formatVal(item.product_name)}</td>
+                        <td className="py-2.5 px-3 font-medium text-gray-900 dark:text-slate-100 whitespace-normal min-w-[200px]">{formatVal(item.product_name)}</td>
                         <td className="py-2.5 px-3">{formatVal(item.manufacturer)}</td>
                         <td className="py-2.5 px-3">{formatVal(item.barcode)}</td>
                         <td className="py-2.5 px-3">{formatVal(item.sku)}</td>
@@ -691,35 +691,35 @@ export default function InvoiceManagement() {
           )}
 
           {/* Section 6: Tax Summary Footer */}
-          <div className="flex flex-col md:flex-row justify-end items-end pt-4 border-t border-gray-200">
+          <div className="flex flex-col md:flex-row justify-end items-end pt-4 border-t border-gray-200 dark:border-slate-700">
             <div className="w-full md:w-80 space-y-2 text-sm">
-              <div className="flex justify-between text-gray-600">
+              <div className="flex justify-between text-gray-600 dark:text-slate-300">
                 <span>Subtotal</span>
-                <span className="font-medium text-gray-900">₹{summarySubtotal.toFixed(2)}</span>
+                <span className="font-medium text-gray-900 dark:text-slate-100">₹{summarySubtotal.toFixed(2)}</span>
               </div>
-              <div className="flex justify-between text-gray-600">
+              <div className="flex justify-between text-gray-600 dark:text-slate-300">
                 <span>Taxable Amount</span>
-                <span className="font-medium text-gray-900">₹{summaryTaxable.toFixed(2)}</span>
+                <span className="font-medium text-gray-900 dark:text-slate-100">₹{summaryTaxable.toFixed(2)}</span>
               </div>
-              <div className="flex justify-between text-gray-600">
+              <div className="flex justify-between text-gray-600 dark:text-slate-300">
                 <span>CGST</span>
-                <span className="font-medium text-gray-900">₹{summaryCgst.toFixed(2)}</span>
+                <span className="font-medium text-gray-900 dark:text-slate-100">₹{summaryCgst.toFixed(2)}</span>
               </div>
-              <div className="flex justify-between text-gray-600">
+              <div className="flex justify-between text-gray-600 dark:text-slate-300">
                 <span>SGST</span>
-                <span className="font-medium text-gray-900">₹{summarySgst.toFixed(2)}</span>
+                <span className="font-medium text-gray-900 dark:text-slate-100">₹{summarySgst.toFixed(2)}</span>
               </div>
               {summaryIgst > 0 && (
-                <div className="flex justify-between text-gray-600">
+                <div className="flex justify-between text-gray-600 dark:text-slate-300">
                   <span>IGST</span>
-                  <span className="font-medium text-gray-900">₹{summaryIgst.toFixed(2)}</span>
+                  <span className="font-medium text-gray-900 dark:text-slate-100">₹{summaryIgst.toFixed(2)}</span>
                 </div>
               )}
-              <div className="flex justify-between text-gray-600 border-t border-gray-100 pt-2">
+              <div className="flex justify-between text-gray-600 dark:text-slate-300 border-t border-gray-100 dark:border-slate-700 pt-2">
                 <span>Total GST</span>
-                <span className="font-medium text-gray-900">₹{summaryTotalGst.toFixed(2)}</span>
+                <span className="font-medium text-gray-900 dark:text-slate-100">₹{summaryTotalGst.toFixed(2)}</span>
               </div>
-              <div className="flex justify-between text-base font-bold text-gray-900 border-t border-gray-200 pt-2">
+              <div className="flex justify-between text-base font-bold text-gray-900 dark:text-slate-100 border-t border-gray-200 dark:border-slate-700 pt-2">
                 <span>Grand Total</span>
                 <span>₹{summaryGrandTotal.toFixed(2)}</span>
               </div>
@@ -727,12 +727,12 @@ export default function InvoiceManagement() {
           </div>
 
           {/* Footer Signature Bar */}
-          <div className="pt-8 border-t border-gray-100 flex justify-between items-center text-xs text-gray-400">
+          <div className="pt-8 border-t border-gray-100 dark:border-slate-700 flex justify-between items-center text-xs text-gray-400">
             <div>
               <p>This is a computer-generated GST Tax Invoice and does not require a physical signature.</p>
             </div>
             <div className="text-right">
-              <p className="font-semibold text-gray-700">For {sellerDetails?.shop_name || 'Seller'}</p>
+              <p className="font-semibold text-gray-700 dark:text-slate-300">For {sellerDetails?.shop_name || 'Seller'}</p>
               <p className="mt-4">Authorized Signatory</p>
             </div>
           </div>
@@ -759,15 +759,15 @@ export default function InvoiceManagement() {
     <div className="p-4 md:p-8 max-w-7xl mx-auto space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900">Invoices</h1>
-          <p className="text-sm text-gray-500 mt-1">
+          <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-slate-100">Invoices</h1>
+          <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
             Manage all invoices generated for your completed orders.
           </p>
         </div>
         <ContextualHelpButton context="invoices" />
       </div>
 
-      <div className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm flex flex-col md:flex-row gap-4 items-center justify-between">
+      <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-100 dark:border-slate-700 p-4 shadow-sm flex flex-col md:flex-row gap-4 items-center justify-between">
         <div className="relative w-full md:w-96">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
           <input
@@ -775,7 +775,7 @@ export default function InvoiceManagement() {
             placeholder="Search by Invoice or Order Number..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 text-sm bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-colors"
+            className="w-full pl-9 pr-4 py-2 text-sm bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-colors"
           />
         </div>
 
@@ -787,7 +787,7 @@ export default function InvoiceManagement() {
               className={`px-4 py-1.5 text-xs font-medium rounded-md border transition-all ${
                 statusFilter === status
                   ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
-                  : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                  : 'bg-white dark:bg-slate-900 text-gray-600 dark:text-slate-300 border-gray-200 dark:border-slate-700 hover:bg-gray-50'
               }`}
             >
               {status}
@@ -797,8 +797,8 @@ export default function InvoiceManagement() {
       </div>
 
       {loading ? (
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
-          <div className="p-4 border-b border-gray-100 bg-gray-50/50">
+        <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-100 dark:border-slate-700 shadow-sm overflow-hidden">
+          <div className="p-4 border-b border-gray-100 dark:border-slate-700 bg-gray-50/50 dark:bg-slate-950">
             <div className="grid grid-cols-8 gap-4">
               {Array.from({ length: 8 }).map((_, i) => (
                 <div key={i} className="h-4 bg-gray-200 rounded animate-pulse"></div>
@@ -809,19 +809,19 @@ export default function InvoiceManagement() {
             {Array.from({ length: 5 }).map((_, rowIndex) => (
               <div key={rowIndex} className="p-4 grid grid-cols-8 gap-4 items-center">
                 {Array.from({ length: 8 }).map((_, colIndex) => (
-                  <div key={colIndex} className="h-4 bg-gray-100 rounded animate-pulse"></div>
+                  <div key={colIndex} className="h-4 bg-gray-100 dark:bg-slate-800 rounded animate-pulse"></div>
                 ))}
               </div>
             ))}
           </div>
         </div>
       ) : error ? (
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-8 text-center max-w-md mx-auto">
+        <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-100 dark:border-slate-700 shadow-sm p-8 text-center max-w-md mx-auto">
           <div className="w-12 h-12 bg-red-50 text-red-500 rounded-full flex items-center justify-center mx-auto mb-3">
             <FileText className="w-6 h-6" />
           </div>
-          <h3 className="text-base font-semibold text-gray-900">Failed to load content</h3>
-          <p className="text-sm text-gray-500 mt-1 mb-4">{error}</p>
+          <h3 className="text-base font-semibold text-gray-900 dark:text-slate-100">Failed to load content</h3>
+          <p className="text-sm text-gray-500 dark:text-slate-400 mt-1 mb-4">{error}</p>
           <button
             onClick={fetchVendorInvoices}
             className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition shadow-sm"
@@ -830,21 +830,21 @@ export default function InvoiceManagement() {
           </button>
         </div>
       ) : filteredInvoices.length === 0 ? (
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-12 text-center">
-          <div className="w-16 h-16 bg-gray-50 text-gray-400 rounded-2xl flex items-center justify-center mx-auto mb-4 border border-gray-100">
+        <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-100 dark:border-slate-700 shadow-sm p-12 text-center">
+          <div className="w-16 h-16 bg-gray-50 dark:bg-slate-800 text-gray-400 rounded-2xl flex items-center justify-center mx-auto mb-4 border border-gray-100 dark:border-slate-700">
             <FileText className="w-8 h-8" />
           </div>
-          <h3 className="text-lg font-medium text-gray-900">No invoices available.</h3>
+          <h3 className="text-lg font-medium text-gray-900 dark:text-slate-100">No invoices available.</h3>
           <p className="text-sm text-gray-400 mt-1">
             No document histories matched your selected tracking filter criteria.
           </p>
         </div>
       ) : (
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+        <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-100 dark:border-slate-700 shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-gray-50/70 border-b border-gray-100 text-xs font-semibold uppercase tracking-wider text-gray-500">
+                <tr className="bg-gray-50/70 border-b border-gray-100 dark:border-slate-700 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-slate-400">
                   <th className="py-3.5 px-4 font-semibold">Invoice Number</th>
                   <th className="py-3.5 px-4 font-semibold">Order Number</th>
                   <th className="py-3.5 px-4 font-semibold">Created Date</th>
@@ -855,12 +855,12 @@ export default function InvoiceManagement() {
                   <th className="py-3.5 px-4 font-semibold text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100 text-sm text-gray-600">
+              <tbody className="divide-y divide-gray-100 text-sm text-gray-600 dark:text-slate-300">
                 {filteredInvoices.map((invoice) => {
                   const sellingAmount = invoice.order?.subtotal ?? invoice.order?.total_amount ?? 0;
                   return (
                     <tr key={invoice.id} className="hover:bg-gray-50/50 transition-colors">
-                      <td className="py-4 px-4 font-medium text-gray-900 whitespace-nowrap">
+                      <td className="py-4 px-4 font-medium text-gray-900 dark:text-slate-100 whitespace-nowrap">
                         {invoice.invoice_number}
                       </td>
                       <td className="py-4 px-4 whitespace-nowrap">
@@ -880,7 +880,7 @@ export default function InvoiceManagement() {
                           {invoice.status || 'Unknown'}
                         </span>
                       </td>
-                      <td className="py-4 px-4 whitespace-nowrap font-medium text-gray-900">
+                      <td className="py-4 px-4 whitespace-nowrap font-medium text-gray-900 dark:text-slate-100">
                         ₹{sellingAmount.toFixed(2)}
                       </td>
                       <td className="py-4 px-4 whitespace-nowrap text-right">
