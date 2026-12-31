@@ -566,14 +566,14 @@ export default function Subscriptions() {
 
   if (loading) {
     return (
-      <div className="flex h-96 w-full items-center justify-center bg-white">
+      <div className="flex h-96 w-full items-center justify-center bg-white dark:bg-slate-900">
         <Loader2 className="h-6 w-6 animate-spin text-emerald-600" />
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 p-6 max-w-7xl mx-auto bg-gray-50/50 min-h-screen antialiased text-slate-800 relative">
+    <div className="space-y-6 p-6 max-w-7xl mx-auto bg-gray-50/50 dark:bg-slate-950 min-h-screen antialiased text-slate-800 dark:text-slate-200 relative">
       
       {/* GLOBAL TOAST FEEDBACK */}
       {toast && (
@@ -586,21 +586,21 @@ export default function Subscriptions() {
       )}
 
       {/* HEADER SECTION */}
-      {subscription?.end_date && new Date(subscription.end_date).getTime() > currentTime && new Date(subscription.end_date).getTime() - currentTime > 5 * 24 * 60 * 60 * 1000 && (<div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">Your current subscription is active. Plan changes are locked until the final 5 days of the term; you can submit a Basic renewal request during that window.</div>)}
-      <div className="pb-3 border-b border-gray-200 flex items-start justify-between gap-3">
+      {subscription?.end_date && new Date(subscription.end_date).getTime() > currentTime && new Date(subscription.end_date).getTime() - currentTime > 5 * 24 * 60 * 60 * 1000 && (<div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600 dark:text-slate-300">Your current subscription is active. Plan changes are locked until the final 5 days of the term; you can submit a Basic renewal request during that window.</div>)}
+      <div className="pb-3 border-b border-gray-200 dark:border-slate-700 flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900">Subscriptions</h1>
-          <p className="text-xs text-slate-500 mt-0.5">Manage your dynamic platform subscription architecture</p>
+          <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Subscriptions</h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Manage your dynamic platform subscription architecture</p>
         </div>
         <ContextualHelpButton context="subscriptions" />
       </div>
 
       {/* RIVO PAYMENT INSTRUCTIONS - SHOWN DIRECTLY ON SUBSCRIPTIONS PAGE */}
-      <section className="bg-white border border-emerald-100 rounded-xl p-5 shadow-xs">
+      <section className="bg-white dark:bg-slate-900 border border-emerald-100 rounded-xl p-5 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">Rivo Subscription Payment Details</h3>
-            <p className="text-xs text-slate-500 mt-1">Use these official details when paying for a subscription upgrade.</p>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">Rivo Subscription Payment Details</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Use these official details when paying for a subscription upgrade.</p>
           </div>
           <span className="text-[10px] font-semibold uppercase tracking-wide rounded-full px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-100">
             {config?.subscription_upi_id || config?.account_number ? "Payment details available" : "Awaiting admin configuration"}
@@ -608,11 +608,11 @@ export default function Subscriptions() {
         </div>
         <div className="mt-4 grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_220px] gap-5 items-start">
           <div className="space-y-2 text-xs">
-            {config?.account_holder_name && <div className="flex flex-wrap justify-between gap-2 border-b border-slate-100 pb-2"><span className="text-slate-500">Account Holder</span><span className="font-semibold text-slate-800">{config.account_holder_name}</span></div>}
-            {config?.bank_name && <div className="flex flex-wrap justify-between gap-2 border-b border-slate-100 pb-2"><span className="text-slate-500">Bank</span><span className="font-semibold text-slate-800">{config.bank_name}</span></div>}
-            {config?.account_number && <div className="flex flex-wrap justify-between gap-2 border-b border-slate-100 pb-2"><span className="text-slate-500">Account Number</span><span className="font-mono font-semibold text-slate-800 select-all">{config.account_number}</span></div>}
-            {config?.ifsc_code && <div className="flex flex-wrap justify-between gap-2 border-b border-slate-100 pb-2"><span className="text-slate-500">IFSC</span><span className="font-mono font-semibold text-slate-800 select-all">{config.ifsc_code}</span></div>}
-            {config?.subscription_upi_id && <div className="flex flex-wrap justify-between gap-2 pt-1"><span className="text-slate-500">UPI ID</span><span className="font-mono font-semibold text-slate-800 select-all">{config.subscription_upi_id}</span></div>}
+            {config?.account_holder_name && <div className="flex flex-wrap justify-between gap-2 border-b border-slate-100 pb-2"><span className="text-slate-500 dark:text-slate-400">Account Holder</span><span className="font-semibold text-slate-800 dark:text-slate-200">{config.account_holder_name}</span></div>}
+            {config?.bank_name && <div className="flex flex-wrap justify-between gap-2 border-b border-slate-100 pb-2"><span className="text-slate-500 dark:text-slate-400">Bank</span><span className="font-semibold text-slate-800 dark:text-slate-200">{config.bank_name}</span></div>}
+            {config?.account_number && <div className="flex flex-wrap justify-between gap-2 border-b border-slate-100 pb-2"><span className="text-slate-500 dark:text-slate-400">Account Number</span><span className="font-mono font-semibold text-slate-800 dark:text-slate-200 select-all">{config.account_number}</span></div>}
+            {config?.ifsc_code && <div className="flex flex-wrap justify-between gap-2 border-b border-slate-100 pb-2"><span className="text-slate-500 dark:text-slate-400">IFSC</span><span className="font-mono font-semibold text-slate-800 dark:text-slate-200 select-all">{config.ifsc_code}</span></div>}
+            {config?.subscription_upi_id && <div className="flex flex-wrap justify-between gap-2 pt-1"><span className="text-slate-500 dark:text-slate-400">UPI ID</span><span className="font-mono font-semibold text-slate-800 dark:text-slate-200 select-all">{config.subscription_upi_id}</span></div>}
             {!config?.subscription_upi_id && !config?.account_holder_name && !config?.bank_name && !config?.account_number && !config?.ifsc_code && (
               <p className="text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-lg p-3">Rivo payment details have not been configured yet. Please contact the Rivo administrator.</p>
             )}
@@ -621,33 +621,33 @@ export default function Subscriptions() {
             {config?.subscription_qr_url ? (
               <img src={config.subscription_qr_url} alt="Rivo subscription payment QR" className="w-full max-w-[180px] max-h-[180px] object-contain bg-white rounded" onError={(event) => { console.error("Rivo payment QR failed to load:", config.subscription_qr_url); event.currentTarget.style.display = "none"; }} />
             ) : (
-              <div className="text-center text-xs text-slate-500 py-5">
+              <div className="text-center text-xs text-slate-500 dark:text-slate-400 py-5">
                 <AlertCircle size={20} className="mx-auto mb-2 text-amber-500" />
                 <p className="font-semibold">Payment QR not uploaded</p>
                 <p className="text-[10px] mt-1">The UPI or bank details remain available above.</p>
               </div>
             )}
-            {config?.subscription_qr_url && <p className="text-[10px] text-slate-500 mt-2">Scan to pay Rivo</p>}
+            {config?.subscription_qr_url && <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-2">Scan to pay Rivo</p>}
           </div>
         </div>
       </section>
 
       {/* DYNAMIC HERO PLACEMENT */}
       {subscription && (
-        <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-xs">
+        <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl p-6 shadow-xs">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <span className="inline-flex items-center text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full uppercase tracking-wider">
                 Current Plan Profile
               </span>
-              <h2 className="text-xl font-extrabold text-slate-900 tracking-tight mt-2.5">
+              <h2 className="text-xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight mt-2.5">
                 {heroData.name} &middot; <span className="text-neutral-500 font-medium">{heroData.details}</span>
               </h2>
               <p className="text-xs text-slate-400 font-medium mt-1">{heroData.comm}</p>
             </div>
-            <div className="bg-gray-50 border border-gray-200 px-4 py-2.5 rounded-lg text-left sm:text-right min-w-[140px]">
+            <div className="bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 px-4 py-2.5 rounded-lg text-left sm:text-right min-w-[140px]">
               <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">Subscription Status</span>
-              <span className="text-xs font-bold text-slate-700 block mt-0.5">{heroData.exp}</span>
+              <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block mt-0.5">{heroData.exp}</span>
             </div>
           </div>
         </div>
@@ -655,30 +655,30 @@ export default function Subscriptions() {
 
       {/* STATS OVERVIEW SECTION */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        <div className="bg-white border border-gray-200 rounded-xl p-5 flex items-center justify-between shadow-3xs">
+        <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl p-5 flex items-center justify-between shadow-3xs">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Active Identity</p>
-            <p className="text-base font-bold text-slate-900 mt-1 uppercase">
+            <p className="text-base font-bold text-slate-900 dark:text-slate-100 mt-1 uppercase">
               {isTrialSubscription(subscription) ? 'Basic Trial' : subscription?.plan_name || 'None'}
             </p>
           </div>
-          <div className="p-2 rounded-md bg-gray-50 border border-gray-200 text-slate-400"><CreditCard size={16} /></div>
+          <div className="p-2 rounded-md bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-slate-400"><CreditCard size={16} /></div>
         </div>
 
-        <div className="bg-white border border-gray-200 rounded-xl p-5 flex items-center justify-between shadow-3xs">
+        <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl p-5 flex items-center justify-between shadow-3xs">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Commission Rate</p>
-            <p className="text-base font-bold text-slate-900 mt-1">{subscription?.commission_percent ?? 0}%</p>
+            <p className="text-base font-bold text-slate-900 dark:text-slate-100 mt-1">{subscription?.commission_percent ?? 0}%</p>
           </div>
-          <div className="p-2 rounded-md bg-gray-50 border border-gray-200 text-slate-400"><Percent size={16} /></div>
+          <div className="p-2 rounded-md bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-slate-400"><Percent size={16} /></div>
         </div>
 
-        <div className="bg-white border border-gray-200 rounded-xl p-5 flex items-center justify-between shadow-3xs">
+        <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl p-5 flex items-center justify-between shadow-3xs">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Storefront Sales</p>
-            <p className="text-base font-bold text-slate-900 mt-1">₹{totalSales.toLocaleString('en-IN')}</p>
+            <p className="text-base font-bold text-slate-900 dark:text-slate-100 mt-1">₹{totalSales.toLocaleString('en-IN')}</p>
           </div>
-          <div className="p-2 rounded-md bg-gray-50 border border-gray-200 text-slate-400"><BarChart3 size={16} /></div>
+          <div className="p-2 rounded-md bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-slate-400"><BarChart3 size={16} /></div>
         </div>
       </div>
 
@@ -689,27 +689,27 @@ export default function Subscriptions() {
           
           {/* TEMPORARY FREE TRIAL CARD PANEL */}
           {isTrialSubscription(subscription) && (
-            <div className="bg-white border-2 border-emerald-600 rounded-2xl p-6 flex flex-col justify-between shadow-xs relative">
+            <div className="bg-white dark:bg-slate-900 border-2 border-emerald-600 rounded-2xl p-6 flex flex-col justify-between shadow-xs relative">
               <div>
                 <div className="flex items-center justify-between">
-                  <h4 className="font-bold text-slate-900 text-lg">Free Trial</h4>
+                  <h4 className="font-bold text-slate-900 dark:text-slate-100 text-lg">Free Trial</h4>
                   <span className="text-[9px] font-bold bg-emerald-50 border border-emerald-200 text-emerald-700 px-2 py-0.5 rounded uppercase tracking-wider">
                     CURRENT PLAN
                   </span>
                 </div>
                 <p className="text-xs text-slate-400 mt-1.5 font-normal">Introductory evaluate-mode operational strategy window parameters.</p>
-                <div className="mt-4 border-b border-gray-100 pb-4">
-                  <span className="text-3xl font-bold text-slate-900 tracking-tight">FREE</span>
+                <div className="mt-4 border-b border-gray-100 dark:border-slate-700 pb-4">
+                  <span className="text-3xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">FREE</span>
                   <span className="text-xs font-medium text-slate-400 ml-0.5">/60 days</span>
                 </div>
-                <div className="mt-4 space-y-2.5 text-xs font-medium text-slate-600">
+                <div className="mt-4 space-y-2.5 text-xs font-medium text-slate-600 dark:text-slate-300">
                   <p className="text-[10px] font-bold tracking-wider text-emerald-600 uppercase">PROS</p>
                   <div className="flex items-center gap-2"><Check size={14} className="text-emerald-500 shrink-0" /> <span>0% Platform Commission</span></div>
                   <div className="flex items-center gap-2"><Check size={14} className="text-emerald-500 shrink-0" /> <span>Full Catalog Upload Matrix</span></div>
                 </div>
               </div>
               <div className="mt-8">
-                <div className="w-full text-center py-2 bg-gray-50 text-slate-400 font-mono text-xs font-bold border border-gray-200 rounded-lg select-none">
+                <div className="w-full text-center py-2 bg-gray-50 dark:bg-slate-800 text-slate-400 font-mono text-xs font-bold border border-gray-200 dark:border-slate-700 rounded-lg select-none">
                   {daysRemaining} Days Left
                 </div>
               </div>
@@ -726,16 +726,16 @@ export default function Subscriptions() {
             
             if (plan.isComingSoon) {
               return (
-                <div key={plan.name} className="bg-white border border-gray-200/60 rounded-2xl p-6 flex flex-col justify-between opacity-50 select-none pointer-events-none shadow-3xs">
+                <div key={plan.name} className="bg-white dark:bg-slate-900 border border-gray-200/60 rounded-2xl p-6 flex flex-col justify-between opacity-50 select-none pointer-events-none shadow-3xs">
                   <div>
                     <div className="flex justify-between items-start">
                       <h4 className="font-bold text-slate-400 text-lg">{plan.name}</h4>
-                      <span className="text-[9px] font-bold text-slate-300 border border-gray-100 bg-gray-50 px-2 py-0.5 rounded uppercase">Coming Soon</span>
+                      <span className="text-[9px] font-bold text-slate-300 border border-gray-100 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 px-2 py-0.5 rounded uppercase">Coming Soon</span>
                     </div>
                     <p className="text-xs text-slate-300 mt-1.5 font-light">{plan.description}</p>
                   </div>
                   <div className="mt-6">
-                    <button type="button" disabled className="w-full py-2 text-xs font-bold uppercase tracking-wider bg-gray-50 border border-gray-200 text-slate-300 rounded-lg cursor-not-allowed">
+                    <button type="button" disabled className="w-full py-2 text-xs font-bold uppercase tracking-wider bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-slate-300 rounded-lg cursor-not-allowed">
                       Locked
                     </button>
                   </div>
@@ -779,12 +779,12 @@ export default function Subscriptions() {
             const priceVal = masterSpec?.monthly_price ?? (plan.name === 'basic' ? 499 : 0);
 
             return (
-              <div key={plan.name} className={`bg-white border border-gray-200 rounded-2xl p-6 flex flex-col justify-between hover:border-gray-300 transition-all shadow-3xs ${isActivePlan ? 'ring-2 ring-emerald-600/5 border-emerald-600' : ''}`}>
+              <div key={plan.name} className={`bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-2xl p-6 flex flex-col justify-between hover:border-gray-300 transition-all shadow-3xs ${isActivePlan ? 'ring-2 ring-emerald-600/5 border-emerald-600' : ''}`}>
                 <div>
-                  <h4 className="font-bold text-slate-900 text-lg capitalize">{plan.name}</h4>
-                  <p className="text-xs text-slate-500 mt-1 font-normal leading-relaxed">{plan.description}</p>
+                  <h4 className="font-bold text-slate-900 dark:text-slate-100 text-lg capitalize">{plan.name}</h4>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-normal leading-relaxed">{plan.description}</p>
                   
-                  <div className="mt-4 border-b border-gray-100 pb-4 flex items-baseline text-slate-900">
+                  <div className="mt-4 border-b border-gray-100 dark:border-slate-700 pb-4 flex items-baseline text-slate-900 dark:text-slate-100">
                     <span className="text-3xl font-bold tracking-tight">{plan.priceLabel}</span>
                     <span className="text-xs font-medium text-slate-400 ml-0.5">/mo</span>
                   </div>
@@ -792,7 +792,7 @@ export default function Subscriptions() {
                   <div className="mt-5 space-y-2">
                     <p className="text-[9px] font-bold tracking-wider text-emerald-600 uppercase">PROS</p>
                     {plan.pros.map((pro, idx) => (
-                      <div key={idx} className="flex items-start gap-2 text-xs font-medium text-slate-600 leading-normal">
+                      <div key={idx} className="flex items-start gap-2 text-xs font-medium text-slate-600 dark:text-slate-300 leading-normal">
                         <Check size={14} className="text-emerald-500 shrink-0" /> 
                         <span>{pro}</span>
                       </div>
@@ -803,7 +803,7 @@ export default function Subscriptions() {
                     <div className="mt-4 space-y-2">
                       <p className="text-[9px] font-bold tracking-wider text-rose-600 uppercase">CONS</p>
                       {plan.cons.map((con, idx) => (
-                        <div key={idx} className="flex items-start gap-2 text-xs font-medium text-slate-600 leading-normal">
+                        <div key={idx} className="flex items-start gap-2 text-xs font-medium text-slate-600 dark:text-slate-300 leading-normal">
                           <X size={14} className="text-rose-500 shrink-0 mt-0.5" /> 
                           <span>{con}</span>
                         </div>
@@ -819,10 +819,10 @@ export default function Subscriptions() {
                     onClick={() => handleSelectPlan(plan.name, priceVal)}
                     className={`w-full py-2 text-xs font-bold uppercase tracking-wider rounded-lg border transition-all cursor-pointer ${
                       isActivePlan 
-                        ? 'bg-gray-50 text-slate-400 border-gray-200 cursor-not-allowed'
+                        ? 'bg-gray-50 dark:bg-slate-800 text-slate-400 border-gray-200 dark:border-slate-700 cursor-not-allowed'
                         : plan.name === 'basic'
                           ? 'bg-emerald-600 text-white border-transparent hover:bg-emerald-700 shadow-3xs'
-                          : 'bg-white border-gray-200 text-slate-700 hover:bg-gray-50'
+                          : 'bg-white dark:bg-slate-900 border-gray-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-gray-50'
                     }`}
                   >
                     {buttonText}
@@ -841,10 +841,10 @@ export default function Subscriptions() {
       {/* TRANSACTION REQUESTS LOG TABLE */}
       <div className="space-y-3 pt-3">
         <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Transaction Requests Log</h3>
-        <div className="bg-white border border-gray-200 rounded-xl overflow-hidden shadow-3xs">
+        <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl overflow-hidden shadow-3xs">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-gray-50 border-b border-gray-200 text-[10px] font-bold uppercase text-slate-400 tracking-wider">
+              <tr className="bg-gray-50 dark:bg-slate-800 border-b border-gray-200 dark:border-slate-700 text-[10px] font-bold uppercase text-slate-400 tracking-wider">
                 <th className="p-3.5 pl-4">Date</th>
                 <th className="p-3.5">Plan Requested</th>
                 <th className="p-3.5">Amount</th>
@@ -853,7 +853,7 @@ export default function Subscriptions() {
                 <th className="p-3.5 text-right pr-4">Status</th>
               </tr>
             </thead>
-            <tbody className="text-xs font-medium text-slate-700 divide-y divide-gray-100">
+            <tbody className="text-xs font-medium text-slate-700 dark:text-slate-300 divide-y divide-gray-100">
               {history.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="p-6 text-center text-slate-400 font-normal italic">
@@ -866,9 +866,9 @@ export default function Subscriptions() {
                     <td className="p-3.5 pl-4 text-slate-400 font-normal">
                       {new Date(req.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
                     </td>
-                    <td className="p-3.5 uppercase font-bold text-slate-900">{req.plan_name}</td>
-                    <td className="p-3.5 text-slate-600">₹{req.amount}</td>
-                    <td className="p-3.5 font-mono text-slate-500 text-[11px] tracking-tight">{req.utr_number}</td>
+                    <td className="p-3.5 uppercase font-bold text-slate-900 dark:text-slate-100">{req.plan_name}</td>
+                    <td className="p-3.5 text-slate-600 dark:text-slate-300">₹{req.amount}</td>
+                    <td className="p-3.5 font-mono text-slate-500 dark:text-slate-400 text-[11px] tracking-tight">{req.utr_number}</td>
                     <td className="p-3.5 text-slate-400 font-normal max-w-xs truncate">{req.remarks || '—'}</td>
                     <td className="p-3.5 text-right pr-4">
                       <span className={`inline-block px-2 py-0.5 text-[9px] font-bold rounded border uppercase tracking-wider ${
@@ -890,14 +890,14 @@ export default function Subscriptions() {
       {/* TWO-COLUMN SPLIT PAYMENT SCREEN MODAL */}
       {payModal.open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-          <div className="bg-white border border-gray-200 rounded-2xl max-w-4xl w-full shadow-2xl overflow-hidden grid grid-cols-1 md:grid-cols-12 animate-in fade-in zoom-in-95 duration-150">
+          <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-2xl max-w-4xl w-full shadow-2xl overflow-hidden grid grid-cols-1 md:grid-cols-12 animate-in fade-in zoom-in-95 duration-150">
             
             {/* LEFT COLUMN: DEDICATED EXTENDED QR CONTAINER */}
-            <div className="md:col-span-6 bg-gray-50 border-r border-gray-200 p-8 flex flex-col justify-center items-center text-center space-y-4">
+            <div className="md:col-span-6 bg-gray-50 dark:bg-slate-800 border-r border-gray-200 dark:border-slate-700 p-8 flex flex-col justify-center items-center text-center space-y-4">
               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Official Gateway QR</span>
               
               {config?.subscription_qr_url ? (
-                <div className="bg-white border border-gray-200 p-5 rounded-xl shadow-xs max-w-[280px] md:max-w-[320px] w-full transition-all">
+                <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 p-5 rounded-xl shadow-xs max-w-[280px] md:max-w-[320px] w-full transition-all">
                   <img 
                     src={config.subscription_qr_url} 
                     alt="Payment Gateway QR Target Asset" 
@@ -905,7 +905,7 @@ export default function Subscriptions() {
                   />
                 </div>
               ) : (
-                <div className="w-64 h-64 bg-gray-100 border border-dashed border-gray-200 rounded-xl flex items-center justify-center text-xs text-slate-400 animate-pulse">
+                <div className="w-64 h-64 bg-gray-100 dark:bg-slate-800 border border-dashed border-gray-200 dark:border-slate-700 rounded-xl flex items-center justify-center text-xs text-slate-400 animate-pulse">
                   Loading asset...
                 </div>
               )}
@@ -916,10 +916,10 @@ export default function Subscriptions() {
             </div>
 
             {/* RIGHT COLUMN: ACTIONS & FORM CONTROLS */}
-            <div className="md:col-span-6 p-6 flex flex-col justify-between space-y-5 bg-white">
-              <div className="flex items-start justify-between pb-2 border-b border-gray-100">
+            <div className="md:col-span-6 p-6 flex flex-col justify-between space-y-5 bg-white dark:bg-slate-900">
+              <div className="flex items-start justify-between pb-2 border-b border-gray-100 dark:border-slate-700">
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">Requesting {payModal.planName} Upgrade</h3>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider">Requesting {payModal.planName} Upgrade</h3>
                   <p className="text-xs font-semibold text-emerald-600 mt-0.5">Amount Due: ₹{payModal.price}</p>
                 </div>
                 <button 
@@ -932,11 +932,11 @@ export default function Subscriptions() {
 
               <form onSubmit={handlePaymentSubmit} className="space-y-4 flex-1 flex flex-col justify-between">
                 <div className="space-y-4">
-                  <div className="bg-gray-50 border border-gray-200 rounded-lg p-3 text-[11px] text-slate-500 space-y-1.5 leading-relaxed">
-                    <p className="font-bold text-slate-700 uppercase tracking-wide text-[9px]">Instructions:</p>
+                  <div className="bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-lg p-3 text-[11px] text-slate-500 dark:text-slate-400 space-y-1.5 leading-relaxed">
+                    <p className="font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wide text-[9px]">Instructions:</p>
                     <ol className="list-decimal list-inside space-y-0.5 font-medium">
                       <li>Scan the matching gateway QR display container on the left panel</li>
-                      <li>Transfer exactly the specified amount: <span className="font-bold text-slate-900">₹{payModal.price}</span></li>
+                      <li>Transfer exactly the specified amount: <span className="font-bold text-slate-900 dark:text-slate-100">₹{payModal.price}</span></li>
                       <li>Provide the generated 12-digit transaction matching UTR sequence</li>
                     </ol>
                   </div>
@@ -944,7 +944,7 @@ export default function Subscriptions() {
                   {config?.subscription_upi_id && (
                     <div className="space-y-1">
                       <label className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">UPI Destination Address</label>
-                      <div className="bg-gray-50 border border-gray-200 rounded-lg p-2 font-mono text-xs text-slate-600 select-all break-all text-center">
+                      <div className="bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-lg p-2 font-mono text-xs text-slate-600 dark:text-slate-300 select-all break-all text-center">
                         {config.subscription_upi_id}
                       </div>
                     </div>
@@ -958,18 +958,18 @@ export default function Subscriptions() {
                       placeholder="Input 12-digit transaction sequence text"
                       value={utrNumber}
                       onChange={(e) => setUtrNumber(e.target.value)}
-                      className="w-full h-10 px-3 border border-gray-200 rounded-lg text-xs bg-gray-50 focus:outline-none focus:bg-white focus:border-emerald-600 transition-all font-mono text-center"
+                      className="w-full h-10 px-3 border border-gray-200 dark:border-slate-700 rounded-lg text-xs bg-gray-50 dark:bg-slate-800 focus:outline-none focus:bg-white focus:border-emerald-600 transition-all font-mono text-center"
                     />
                   </div>
                   
                   {paymentError && <p className="text-[11px] font-medium text-rose-600">{paymentError}</p>}
                 </div>
 
-                <div className="flex items-center gap-2 pt-3 border-t border-gray-100 text-xs font-bold uppercase tracking-wider mt-4">
+                <div className="flex items-center gap-2 pt-3 border-t border-gray-100 dark:border-slate-700 text-xs font-bold uppercase tracking-wider mt-4">
                   <button 
                     type="button" 
                     onClick={() => setPayModal({ open: false, planName: '', price: 0 })} 
-                    className="flex-1 h-10 border border-gray-200 rounded-lg text-slate-400 hover:bg-gray-50 cursor-pointer"
+                    className="flex-1 h-10 border border-gray-200 dark:border-slate-700 rounded-lg text-slate-400 hover:bg-gray-50 cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -992,7 +992,7 @@ export default function Subscriptions() {
       =========================================================== */}
       {showReminder && subscription?.end_date && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-          <div className="bg-white border border-gray-200 rounded-2xl max-w-md w-full shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+          <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-2xl max-w-md w-full shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
             <div className="px-6 pt-6 pb-4">
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-center gap-3">
@@ -1000,7 +1000,7 @@ export default function Subscriptions() {
                     <AlertCircle size={20} className="text-amber-600" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-extrabold text-slate-900">
+                    <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
                       Subscription Ending Soon
                     </h3>
                     <p className="text-[10px] text-slate-400 font-medium mt-0.5 uppercase tracking-wider">
@@ -1021,12 +1021,12 @@ export default function Subscriptions() {
 
             <div className="px-6 pb-5">
               <div className="bg-amber-50 border border-amber-100 rounded-xl p-4">
-                <p className="text-sm font-semibold text-slate-800 leading-relaxed">
+                <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 leading-relaxed">
                   Your subscription ends soon. Submit your ₹499 Basic renewal during this final five-day window to keep the paid plan after the current term ends. If no renewal is approved by expiry, your account automatically moves to the Free plan with 5% commission.
                 </p>
-                <p className="text-xs text-slate-500 mt-2 leading-relaxed">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
                   Your current subscription expires in{' '}
-                  <span className="font-bold text-slate-900">
+                  <span className="font-bold text-slate-900 dark:text-slate-100">
                     {daysRemaining} {daysRemaining === 1 ? 'day' : 'days'}
                   </span>.
                 </p>
@@ -1036,11 +1036,11 @@ export default function Subscriptions() {
               </div>
             </div>
 
-            <div className="px-6 py-4 bg-slate-50 border-t border-gray-100 flex items-center gap-3">
+            <div className="px-6 py-4 bg-slate-50 border-t border-gray-100 dark:border-slate-700 flex items-center gap-3">
               <button
                 type="button"
                 onClick={() => setShowReminder(false)}
-                className="flex-1 h-10 bg-white border border-gray-200 hover:bg-gray-50 text-slate-600 text-xs font-bold uppercase tracking-wider rounded-lg transition-colors"
+                className="flex-1 h-10 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 hover:bg-gray-50 text-slate-600 dark:text-slate-300 text-xs font-bold uppercase tracking-wider rounded-lg transition-colors"
               >
                 Remind Me Later
               </button>
