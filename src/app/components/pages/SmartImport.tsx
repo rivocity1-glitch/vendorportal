@@ -815,7 +815,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
             <p className="text-sm text-muted-foreground">Choose whether to skip this file or review its quantities. If you continue, the quantities you leave in the Stock to Add column will be added again to current stock.</p>
             <div className="flex flex-wrap justify-end gap-2">
               <button type="button" onClick={handleCancel} className="h-10 rounded-lg border border-border px-4 text-sm font-medium">Skip file</button>
-              <button type="button" onClick={() => { setDuplicateAcknowledged(true); setDuplicateImport(null); }} className="h-10 rounded-lg bg-[#10B981] px-4 text-sm font-semibold text-white">Review quantities</button>
+              <button type="button" onClick={() => setDuplicateAcknowledged(true)} className="h-10 rounded-lg bg-[#10B981] px-4 text-sm font-semibold text-white">Review quantities</button>
             </div>
           </div>
         </div>
