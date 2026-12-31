@@ -934,7 +934,7 @@ export function Profile() {
             return (
               <div
                 key={index}
-                className="relative w-full aspect-[8/3] rounded-2xl overflow-hidden shadow-sm border border-slate-200 dark:border-slate-900 group bg-slate-50 dark:bg-slate-955"
+                className="relative w-full aspect-[8/3] rounded-2xl overflow-hidden shadow-sm border border-slate-200 dark:border-slate-900 group bg-slate-50 dark:bg-slate-900"
               >
                 {isSlotUploading ? (
                   <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center z-20">
@@ -953,7 +953,7 @@ export function Profile() {
                     <div className="absolute inset-0 pointer-events-none" />
                   </>
                 ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-center text-slate-300 dark:text-slate-800 bg-linear-to-tr from-slate-100 to-slate-200 dark:from-slate-900 dark:to-slate-955 p-4 border-2 border-dashed border-slate-200 dark:border-slate-900 rounded-2xl">
+                  <div className="w-full h-full flex flex-col items-center justify-center text-slate-300 dark:text-slate-800 bg-linear-to-tr from-slate-100 to-slate-200 dark:from-slate-900 dark:to-slate-800 p-4 border-2 border-dashed border-slate-200 dark:border-slate-900 rounded-2xl">
                     <Camera
                       size={24}
                       className="opacity-40 mb-1.5 text-slate-400"
@@ -1011,7 +1011,7 @@ export function Profile() {
         </div>
       </div>
 
-      <div className="bg-white dark:bg-slate-955 p-5 rounded-2xl border border-slate-200 dark:border-slate-900 shadow-2xs flex flex-col sm:flex-row items-center gap-4">
+      <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-900 shadow-2xs flex flex-col sm:flex-row items-center gap-4">
         <div className="w-14 h-14 rounded-full border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 flex items-center justify-center font-black overflow-hidden shadow-xs shrink-0">
           {profile.avatar_url ? (
             <img
@@ -1065,7 +1065,7 @@ export function Profile() {
       )}
 
       <div className="space-y-6">
-        <div className="bg-white dark:bg-slate-955 border border-slate-200 dark:border-slate-900 rounded-2xl p-6 shadow-xs flex flex-col sm:flex-row items-center gap-6">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-900 rounded-2xl p-6 shadow-xs flex flex-col sm:flex-row items-center gap-6">
           <div className="relative shrink-0">
             <div className="w-24 h-24 rounded-full bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-center text-2xl font-black text-slate-600 dark:text-slate-300 uppercase overflow-hidden shadow-inner">
               {uploadingImage ? (
@@ -1430,7 +1430,7 @@ export function Profile() {
                 {profile.store_categories.map(category => (
                   <span
                     key={category}
-                    className="bg-white dark:bg-slate-955 text-slate-700 dark:text-slate-300 text-[11px] font-bold px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-800 shadow-3xs uppercase"
+                    className="bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 text-[11px] font-bold px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-800 shadow-3xs uppercase"
                   >
                     🏷 {category}
                   </span>
