@@ -1,5 +1,5 @@
 import React, { useState, useRef, useMemo, useEffect } from "react";
-import { ArrowLeft, Upload, Loader2, Save } from "lucide-react";
+import { ArrowLeft, Upload, Loader2, Save, Plus, Minus } from "lucide-react";
 import { runImportPipeline } from "../../../smart-imports/pipeline";
 import { ReviewItem, ImportSummary } from "../../../smart-imports/types";
 import { supabase } from "../../../lib/supabase";
@@ -896,6 +896,10 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
 
           </div>
 
+          <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/20 dark:text-emerald-300">
+            Quantity means <strong>stock to add</strong>, not the final stock balance. Importing a new purchase invoice adds its quantity to the current inventory. Adjust it here before processing.
+          </div>
+
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-end gap-3">
 
             <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
@@ -981,7 +985,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                     </th>
 
                     {[
-                      ["Stock", "stock"],
+                      ["Stock to Add", "stock"],
                       ["Pack Size", "packSize"],
                       ["Variant", "variant"],
                       ["Packaging", "packagingType"],
@@ -1100,22 +1104,35 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                       </td>
 
                       <td className="px-4 py-2">
-                        <input
-                          type="number"
-                          value={item.stock ?? ""}
-                          onChange={e =>
-                            updateItemField(
-                              item.id,
-                              "stock",
-                              e.target.value === ""
-                                ? null
-                                : Number(
-                                    e.target.value
-                                  )
-                            )
-                          }
-                          className={inputClass}
-                        />
+                        <div className="inline-flex h-9 items-center gap-1 rounded-lg border border-border bg-background px-1">
+                          <button
+                            type="button"
+                            aria-label={`Decrease stock to add for ${item.name}`}
+                            title="Decrease quantity to add"
+                            onClick={() => updateItemField(item.id, "stock", Math.max(0, Number(item.stock ?? 0) - 1))}
+                            className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                          >
+                            <Minus className="h-3.5 w-3.5" />
+                          </button>
+                          <input
+                            type="number"
+                            min="0"
+                            step="1"
+                            aria-label={`Quantity to add for ${item.name}`}
+                            value={item.stock ?? 0}
+                            onChange={e => updateItemField(item.id, "stock", e.target.value === "" ? 0 : Math.max(0, Number(e.target.value)))}
+                            className="h-8 w-14 border-0 bg-transparent text-center text-sm focus:outline-none focus:ring-0"
+                          />
+                          <button
+                            type="button"
+                            aria-label={`Increase stock to add for ${item.name}`}
+                            title="Increase quantity to add"
+                            onClick={() => updateItemField(item.id, "stock", Number(item.stock ?? 0) + 1)}
+                            className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </td>
 
                       <td className="px-4 py-2">
