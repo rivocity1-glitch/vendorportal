@@ -126,6 +126,9 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
 
     setIsLoading(true);
     setError(null);
+    setSourceFile(null);
+    setDuplicateImport(null);
+    setDuplicateAcknowledged(false);
 
     try {
       const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
@@ -143,15 +146,15 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         .limit(1)
         .maybeSingle();
       if (duplicateError) throw new Error(`Could not check duplicate imports: ${duplicateError.message}`);
-      setSourceFile({ name: file.name, sha256 });
-      setDuplicateAcknowledged(false);
-      setDuplicateImport(priorImport ? { fileName: priorImport.file_name, importedAt: priorImport.imported_at } : null);
 
       const result = await runImportPipeline(file);
       if (result.items.length === 0) {
         throw new Error('No products were detected. For CSV files, include a Product Name column and at least one price or quantity column.');
       }
 
+      setSourceFile({ name: file.name, sha256 });
+      setDuplicateAcknowledged(false);
+      setDuplicateImport(priorImport ? { fileName: priorImport.file_name, importedAt: priorImport.imported_at } : null);
       setItems(result.items);
       setSummary(result.summary);
     } catch (err: any) {
@@ -236,6 +239,9 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
     setItems([]);
     setSummary(null);
     setError(null);
+    setSourceFile(null);
+    setDuplicateImport(null);
+    setDuplicateAcknowledged(false);
 
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
@@ -545,6 +551,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
   };
 
   const handleImportSelected = async () => {
+    if (duplicateImport && !duplicateAcknowledged) return;
     const selectedItems = items.filter(item => item.selected && item.status !== "Needs Review");
     if (selectedItems.length === 0) return;
 
@@ -798,7 +805,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
 
   return (
     <div className="w-full px-[24px] py-6 bg-background text-foreground min-h-screen space-y-6">
-      {duplicateImport && (
+      {duplicateImport && !duplicateAcknowledged && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="duplicate-import-title">
           <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-2xl space-y-4">
             <div className="flex items-start gap-3">
