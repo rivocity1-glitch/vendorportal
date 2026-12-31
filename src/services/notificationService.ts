@@ -13,6 +13,27 @@ export interface CreateNotificationInput {
 
 export type RecipientType = CreateNotificationInput["userType"];
 
+// Vendor order events belong exclusively to the Orders workspace. Exclude
+// legacy order rows by both event type and identifying metadata/title.
+function isVendorOrderNotification(item: any): boolean {
+    if (!item) return false;
+    const type = String(item.type || "").toLowerCase();
+    const title = String(item.title || "").toLowerCase();
+    const metadata = item.metadata && typeof item.metadata === "object" ? item.metadata : {};
+    return type === "order" ||
+        type.includes("order") ||
+        String(metadata.entity_type || "").toLowerCase() === "order" ||
+        Boolean(metadata.order_id) ||
+        title.includes("new order received") ||
+        title.startsWith("order update") ||
+        title.includes("order cancelled") ||
+        title.includes("order packed");
+}
+
+function filterVendorNotifications(rows: any[], recipientType: RecipientType): any[] {
+    return recipientType === "vendor" ? rows.filter(row => !isVendorOrderNotification(row)) : rows;
+}
+
 export interface ServiceResponse<T = any> {
     success: boolean;
     data?: T;
@@ -77,12 +98,23 @@ export async function markAllNotificationsRead(recipientId: string, recipientTyp
     try {
         if (!recipientId || !recipientType) throw new Error("Missing recipient parameters.");
         
+        let query = supabase
+            .from("notifications")
+            .select("id, type, title, metadata")
+            .eq("recipient_id", recipientId)
+            .eq("recipient_type", recipientType)
+            .is("deleted_at", null);
+
+        const { data: rows, error: fetchError } = await query;
+        if (fetchError) throw fetchError;
+
+        const eligibleIds = filterVendorNotifications(rows || [], recipientType).map(row => row.id);
+        if (eligibleIds.length === 0) return { success: true, data: [] };
+
         const { data, error } = await supabase
             .from("notifications")
             .update({ is_read: true })
-            .eq("recipient_id", recipientId)
-            .eq("recipient_type", recipientType)
-            .is("deleted_at", null)
+            .in("id", eligibleIds)
             .select();
 
         if (error) throw error;
@@ -96,16 +128,17 @@ export async function markAllNotificationsRead(recipientId: string, recipientTyp
 export async function getUnreadNotificationCount(recipientId: string, recipientType: RecipientType): Promise<ServiceResponse<{ count: number }>> {
     try {
         if (!recipientId || !recipientType) throw new Error("Missing recipient parameters.");
-        const { count, error } = await supabase
+        const { data, error } = await supabase
             .from("notifications")
-            .select("*", { count: "exact", head: true })
+            .select("id, type, title, metadata")
             .eq("recipient_id", recipientId)
             .eq("recipient_type", recipientType)
             .eq("is_read", false)
             .is("deleted_at", null);
 
         if (error) throw error;
-        return { success: true, data: { count: count || 0 } };
+        const count = filterVendorNotifications(data || [], recipientType).length;
+        return { success: true, data: { count } };
     } catch (err: any) {
         return { success: false, error: err.message || "Failed to fetch unread notification count." };
     }
@@ -120,7 +153,7 @@ export async function fetchNotifications(
     try {
         if (!recipientId || !recipientType) throw new Error("Missing recipient parameters.");
         
-        let query = supabase
+        const { data, error } = await supabase
             .from("notifications")
             .select("*")
             .eq("recipient_id", recipientId)
@@ -128,15 +161,13 @@ export async function fetchNotifications(
             .is("deleted_at", null)
             .order("created_at", { ascending: false });
 
+        if (error) throw error;
+        const filtered = filterVendorNotifications(data || [], recipientType);
         if (page !== undefined && pageSize !== undefined) {
             const from = (page - 1) * pageSize;
-            const to = from + pageSize - 1;
-            query = query.range(from, to);
+            return { success: true, data: filtered.slice(from, from + pageSize) };
         }
-
-        const { data, error } = await query;
-        if (error) throw error;
-        return { success: true, data };
+        return { success: true, data: filtered };
     } catch (err: any) {
         return { success: false, error: err.message || "Failed to fetch notifications." };
     }
@@ -155,7 +186,7 @@ export async function fetchUnreadNotifications(recipientId: string, recipientTyp
             .order("created_at", { ascending: false });
 
         if (error) throw error;
-        return { success: true, data };
+        return { success: true, data: filterVendorNotifications(data || [], recipientType) };
     } catch (err: any) {
         return { success: false, error: err.message || "Failed to fetch unread notifications." };
     }
