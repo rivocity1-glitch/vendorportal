@@ -51,6 +51,9 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
   const [items, setItems] = useState<ReviewItem[]>([]);
   const [summary, setSummary] = useState<ImportSummary | null>(null);
   const [categories, setCategories] = useState<DatabaseCategory[]>([]);
+  const [sourceFile, setSourceFile] = useState<{ name: string; sha256: string } | null>(null);
+  const [duplicateImport, setDuplicateImport] = useState<{ importedAt: string; fileName: string } | null>(null);
+  const [duplicateAcknowledged, setDuplicateAcknowledged] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const topScrollRef = useRef<HTMLDivElement>(null);
@@ -125,6 +128,25 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
     setError(null);
 
     try {
+      const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+      const sha256 = Array.from(new Uint8Array(digest)).map(byte => byte.toString(16).padStart(2, "0")).join("");
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError || !user) throw new Error("Authentication failed: no active vendor session was found.");
+      const { data: vendor, error: vendorError } = await supabase.from("vendors").select("id").eq("auth_user_id", user.id).single();
+      if (vendorError || !vendor) throw new Error(vendorError?.message || "Could not identify the active vendor account.");
+      const { data: priorImport, error: duplicateError } = await supabase
+        .from("vendor_smart_import_documents")
+        .select("file_name, imported_at")
+        .eq("vendor_id", vendor.id)
+        .eq("file_sha256", sha256)
+        .order("imported_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (duplicateError) throw new Error(`Could not check duplicate imports: ${duplicateError.message}`);
+      setSourceFile({ name: file.name, sha256 });
+      setDuplicateAcknowledged(false);
+      setDuplicateImport(priorImport ? { fileName: priorImport.file_name, importedAt: priorImport.imported_at } : null);
+
       const result = await runImportPipeline(file);
       if (result.items.length === 0) {
         throw new Error('No products were detected. For CSV files, include a Product Name column and at least one price or quantity column.');
@@ -702,6 +724,17 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         if (Array.isArray(result.errors)) errors.push(...result.errors);
       }
 
+      if (sourceFile) {
+        const { error: historyError } = await supabase.from("vendor_smart_import_documents").insert({
+          vendor_id: vendor.id,
+          file_name: sourceFile.name,
+          file_sha256: sourceFile.sha256,
+          duplicate_of_existing: Boolean(duplicateImport),
+          duplicate_action: duplicateImport ? "reimport_confirmed" : "initial_import"
+        });
+        if (historyError) throw new Error(`Products were imported, but import history could not be saved: ${historyError.message}`);
+      }
+
       alert(
         `Import complete:\n` +
         `- Added vendor listings: ${totals.added_vendor_listings}\n` +
@@ -765,6 +798,30 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
 
   return (
     <div className="w-full px-[24px] py-6 bg-background text-foreground min-h-screen space-y-6">
+      {duplicateImport && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="duplicate-import-title">
+          <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-2xl space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700">!</div>
+              <div>
+                <h3 id="duplicate-import-title" className="text-lg font-semibold">Duplicate file detected</h3>
+                <p className="mt-1 text-sm text-muted-foreground">This exact file was imported before. Products will be matched to their existing vendor listings; a second product or catalogue entry will not be created.</p>
+              </div>
+            </div>
+            <div className="rounded-lg bg-muted/50 p-3 text-sm">
+              <div><strong>File:</strong> {duplicateImport.fileName}</div>
+              <div><strong>Previously imported:</strong> {new Date(duplicateImport.importedAt).toLocaleString()}</div>
+            </div>
+            <p className="text-sm text-muted-foreground">Choose whether to skip this file or review its quantities. If you continue, the quantities you leave in the Stock to Add column will be added again to current stock.</p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <button type="button" onClick={handleCancel} className="h-10 rounded-lg border border-border px-4 text-sm font-medium">Skip file</button>
+              <button type="button" onClick={() => { setDuplicateAcknowledged(true); setDuplicateImport(null); }} className="h-10 rounded-lg bg-[#10B981] px-4 text-sm font-semibold text-white">Review quantities</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+
 
       <div className="flex items-center gap-3">
         <button
