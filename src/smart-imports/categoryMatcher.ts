@@ -43,7 +43,7 @@ const CATEGORY_KEYWORDS: Record<string, string[]> = {
   'Breakfast & Cereals': ['oats', 'cornflakes', 'muesli', 'cereal', 'granola'],
   'Grocery': ['groceries', 'food products', 'packaged staples', 'honey', 'jam'],
   'Tea & Coffee': ['tea', 'coffee', 'instant coffee', 'green tea'],
-  'Soft Drinks & Soda': ['soft drink', 'cold drink', 'cola', 'soda', 'carbonated'],
+  'Soft Drinks & Soda': ['soft drink', 'soft drinks', 'cold drink', 'cola', 'soda', 'carbonated', 'energy drink', 'sports drink'],
   'Packaged Water': ['water bottle', 'packaged water', 'mineral water'],
   'Fruit Juices & Drinks': ['juice', 'fruit drink', 'pineapple drink', 'pineapple juice', 'mango drink', 'fruit nectar', 'nectar'],
   'Beverages': ['beverage', 'energy drink', 'syrup', 'squash'],
