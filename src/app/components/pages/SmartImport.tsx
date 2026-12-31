@@ -236,16 +236,27 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
   };
 
   const handleCancel = () => {
+    setDragActive(false);
+    setIsLoading(false);
     setItems([]);
     setSummary(null);
     setError(null);
     setSourceFile(null);
-    setDuplicateImport(null);
     setDuplicateAcknowledged(false);
 
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
+
+    // Close the duplicate dialog after clearing the import preview so the
+    // upload screen is immediately interactive for the next file.
+    setDuplicateImport(null);
+  };
+
+  const handleSkipDuplicateFile = (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    handleCancel();
   };
 
   /*
@@ -821,7 +832,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
             </div>
             <p className="text-sm text-muted-foreground">Choose whether to skip this file or review its quantities. If you continue, the quantities you leave in the Stock to Add column will be added again to current stock.</p>
             <div className="flex flex-wrap justify-end gap-2">
-              <button type="button" onClick={handleCancel} className="h-10 rounded-lg border border-border px-4 text-sm font-medium">Skip file</button>
+              <button type="button" onClick={handleSkipDuplicateFile} className="h-10 rounded-lg border border-border px-4 text-sm font-medium">Skip file</button>
               <button type="button" onClick={() => setDuplicateAcknowledged(true)} className="h-10 rounded-lg bg-[#10B981] px-4 text-sm font-semibold text-white">Review quantities</button>
             </div>
           </div>
