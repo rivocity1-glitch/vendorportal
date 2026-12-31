@@ -13,13 +13,49 @@ export async function getLaneWorkers(vendorId:string):Promise<LaneWorker[]>{
  const{data:vendor,error:vendorError}=await supabase.from("vendors").select("auth_user_id").eq("id",vendorId).maybeSingle();
  if(vendorError)throw vendorError;
  const ownerAuthUserId=vendor?.auth_user_id||null;
- let query=supabase.from("vendor_workers").select("id,worker_name,status,auth_user_id").eq("vendor_id",vendorId).eq("status","active").order("worker_name");
- // Keep the vendor's own account out of Picker lists. Do not auto-create/reactivate
- // a vendor_workers row for the vendor; this identity is not a Picker candidate.
+
+ // Vendor-created approved Picker profiles are the authoritative roster.
+ // Keep them visible even if their vendor_workers link is temporarily absent.
+ const{data:profiles,error:profileError}=await supabase
+  .from("picker_profiles")
+  .select("auth_user_id,full_name,application_status,registration_source,created_by_vendor_id")
+  .eq("created_by_vendor_id",vendorId)
+  .eq("registration_source","vendor")
+  .eq("application_status","approved");
+ if(profileError)throw profileError;
+
+ let query=supabase.from("vendor_workers")
+  .select("id,worker_name,status,auth_user_id")
+  .eq("vendor_id",vendorId)
+  .eq("status","active")
+  .order("worker_name");
  if(ownerAuthUserId)query=query.neq("auth_user_id",ownerAuthUserId);
- const{data,error}=await query;
+ const{data:workerRows,error}=await query;
  if(error)throw error;
- return((data||[]) as LaneWorker[]).sort((a,b)=>a.worker_name.localeCompare(b.worker_name));
+
+ const profileByAuthId=new Map((profiles||[]).filter((p:any)=>p.auth_user_id).map((p:any)=>[p.auth_user_id,p]));
+ const workersByAuthId=new Map((workerRows||[]).filter((w:any)=>w.auth_user_id).map((w:any)=>[w.auth_user_id,w]));
+ const result:LaneWorker[]=[];
+ const included=new Set<string>();
+
+ for(const profile of profileByAuthId.values() as any){
+  if(!profile.auth_user_id||profile.auth_user_id===ownerAuthUserId)continue;
+  const worker=workersByAuthId.get(profile.auth_user_id) as any;
+  if(worker){
+   result.push({...worker,worker_name:worker.worker_name||profile.full_name});
+   included.add(worker.id);
+  }else{
+   // Informational fallback; not eligible for assignment/removal until linked.
+   result.push({id:profile.auth_user_id,auth_user_id:profile.auth_user_id,worker_name:profile.full_name||"Picker",status:"link_pending",link_pending:true} as LaneWorker);
+  }
+ }
+
+ for(const worker of workerRows||[]){
+  if(worker.auth_user_id===ownerAuthUserId||included.has(worker.id))continue;
+  if(worker.auth_user_id&&profileByAuthId.has(worker.auth_user_id))continue;
+  result.push(worker as LaneWorker);
+ }
+ return result.sort((a,b)=>a.worker_name.localeCompare(b.worker_name));
 }
 export async function removeLaneWorker(workerId:string,vendorId:string){
  const{data:worker,error:we}=await supabase.from("vendor_workers").select("auth_user_id").eq("id",workerId).eq("vendor_id",vendorId).maybeSingle();
