@@ -1,3 +1,31 @@
 @import './fonts.css';
 @import './tailwind.css';
 @import './theme.css';
+
+/* Keep floating utility controls out of the way on desktop, but reveal them
+   when the user points at or tabs into their control area. Touch devices keep
+   them visible because they do not have a reliable hover interaction. */
+.vendor-floating-reveal {
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity 180ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .vendor-floating-group .vendor-floating-reveal {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .vendor-floating-group:hover .vendor-floating-reveal,
+  .vendor-floating-group:focus-within .vendor-floating-reveal {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vendor-floating-reveal {
+    transition: none;
+  }
+}
