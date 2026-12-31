@@ -1166,18 +1166,18 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                             type="button"
                             aria-label={`Decrease stock to add for ${item.name}`}
                             title="Decrease quantity to add"
-                            onClick={() => updateItemField(item.id, "stock", Math.max(0, Number(item.stock ?? 0) - 1))}
+                            onClick={() => updateItemField(item.id, "stock", duplicateImport && duplicateAcknowledged ? Number(item.stock ?? 0) - 1 : Math.max(0, Number(item.stock ?? 0) - 1))}
                             className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
                           >
                             <Minus className="h-3.5 w-3.5" />
                           </button>
                           <input
                             type="number"
-                            min="0"
+                            min={duplicateImport && duplicateAcknowledged ? undefined : 0}
                             step="1"
                             aria-label={`Quantity to add for ${item.name}`}
                             value={item.stock ?? 0}
-                            onChange={e => updateItemField(item.id, "stock", e.target.value === "" ? 0 : Math.max(0, Number(e.target.value)))}
+                            onChange={e => updateItemField(item.id, "stock", e.target.value === "" ? 0 : duplicateImport && duplicateAcknowledged ? Number(e.target.value) : Math.max(0, Number(e.target.value)))}
                             className="h-8 w-14 border-0 bg-transparent text-center text-sm focus:outline-none focus:ring-0"
                           />
                           <button
