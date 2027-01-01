@@ -13,38 +13,39 @@ function isTextItem(item: TextItem | TextMarkedContent): item is TextItem {
 
 /**
  * Extract native PDF text as coordinate-tagged tokens.
- *
- * Keeping each token's X/Y position is important: joining all text on a line
- * loses the column boundaries that distinguish a product description from
- * quantity, rate, amount and invoice totals.
- *
- * Coordinates are normalized so smaller Y values are nearer the top of page.
+ * Coordinates use a top-left origin and include a page offset so rows from
+ * different pages can never be merged into one visual row.
  */
 export async function extractPdfText(file: File): Promise<string> {
   const arrayBuffer = await file.arrayBuffer();
   const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
   const pages: string[] = [];
+  let pageOffset = 0;
 
   for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
     const page = await pdf.getPage(pageNum);
+    const viewport = page.getViewport({ scale: 1 });
+    const pageHeight = viewport.height;
     const content = await page.getTextContent();
     const tokens: string[] = [];
 
     for (const item of content.items) {
       if (!isTextItem(item)) continue;
-      const value = item.str.replace(/[\r\n]+/g, ' ').trim();
+      const value = item.str.replace(/[\\r\\n]+/g, ' ').trim();
       if (!value) continue;
 
       const x = Number(item.transform[4]);
-      const y = -Number(item.transform[5]);
-      if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+      const pdfY = Number(item.transform[5]);
+      if (!Number.isFinite(x) || !Number.isFinite(pdfY)) continue;
 
-      // Preserve coordinates at sub-point precision for row/column grouping.
+      // PDF coordinates start at bottom-left; reconstruction uses top-left.
+      const y = pageOffset + (pageHeight - pdfY);
       tokens.push(`[${x.toFixed(2)},${y.toFixed(2)}] ${value}`);
     }
 
-    pages.push(tokens.join('\n'));
+    pages.push(tokens.join('\\n'));
+    pageOffset += pageHeight + 100;
   }
 
-  return pages.filter(Boolean).join('\n');
+  return pages.filter(Boolean).join('\\n');
 }
