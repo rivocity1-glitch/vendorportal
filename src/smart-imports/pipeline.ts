@@ -129,7 +129,7 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
     // Native PDF extraction is coordinate-tagged. If its table cannot be
     // reconstructed, do not pass hundreds of layout fragments (coordinates,
     // headers, addresses and totals) into the generic line parser as products.
-    const hasNativePdfCoordinates = /^\\s*\\[-?\\d+(?:\\.\\d+)?,-?\\d+(?:\\.\\d+)?\\]/m.test(fullText);
+    const hasNativePdfCoordinates = /^\s*\[-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?\]/m.test(fullText);
     if (hasNativePdfCoordinates && reconstructedRows.length === 0) {
       throw new Error('Could not identify the invoice item table. No products were imported. Please upload a clearer PDF or an image of the invoice.');
     }
