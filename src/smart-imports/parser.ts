@@ -1,32 +1,49 @@
 import { ParsedProduct } from './types';
 import { normalizeFields } from './fieldNormalizer';
 
-/**
- * Normalizes common OCR artifacts in numerical or date strings.
- */
+/** Normalizes common OCR artifacts in numerical or date strings. */
 function fixOcrMistakes(text: string): string {
   return text
-    .replace(/(?<=\d)[O|o](?=\d)/g, '0')
-    .replace(/(?<=\d)[I|l](?=\d)/g, '1')
-    .replace(/(?<=\d)[S|s](?=\d)/g, '5')
-    .replace(/(?<=\d)[B](?=\d)/g, '8');
+    .replace(/(?<=\\d)[O|o](?=\\d)/g, '0')
+    .replace(/(?<=\\d)[I|l](?=\\d)/g, '1')
+    .replace(/(?<=\\d)[S|s](?=\\d)/g, '5')
+    .replace(/(?<=\\d)[B](?=\\d)/g, '8');
 }
 
-/**
- * Cleans leading row index numbers or bullet prefixes from product names
- * (e.g. "2 Ambuja Cement 53 Grade" -> "Ambuja Cement 53 Grade").
- */
+/** Cleans leading row index numbers or bullet prefixes from product names. */
 function stripLeadingRowIndex(name: string): string {
   if (!name) return '';
-  return name.replace(/^\d+[\.\)\s\-]+(?=[A-Za-z])/, '').trim();
+  return name.replace(/^\\d+[\\.\\)\\s\\-]+(?=[A-Za-z])/, '').trim();
 }
 
 /**
- * Parses pipe-delimited or structured reconstructed invoice rows into `ParsedProduct` objects
- * utilizing centralized normalized fields from fieldNormalizer.
- *
- * @param lines Array of reconstructed row strings from tableReconstructor.
- * @returns Array of ParsedProduct objects.
+ * Reject text fragments that cannot be a product description.
+ * Supplier PDFs often expose currency labels, totals and amount-only rows as
+ * separate text lines. These must never enter the product matching pipeline.
+ */
+function isNonProductLine(value: string): boolean {
+  const text = value.trim().replace(/[()\\[\\]]/g, '').replace(/\\s+/g, ' ');
+  if (!text) return true;
+
+  // Currency markers with or without punctuation/parentheses.
+  if (/^(?:rs\\.?|inr|₹)$/i.test(text)) return true;
+
+  // Amount-only rows, including Indian digit grouping (1,77,000.00).
+  if (/^(?:rs\\.?\\s*|inr\\s*|₹\\s*)?-?\\d[\\d,]*(?:\\.\\d{1,2})?\\s*(?:only)?$/i.test(text)) return true;
+
+  // Invoice totals and summary labels, including OCR variants like "Total 200".
+  if (/^(?:(?:sub\\s*)?total|grand\\s*total|net\\s*(?:total|amount)|amount\\s*payable|balance\\s*due)(?:\\s|[:#-]|$)/i.test(text)) return true;
+
+  // Require at least one alphabetic character; numbers and symbols alone are not products.
+  if (!/[A-Za-z]/.test(text)) return true;
+
+  return false;
+}
+
+/**
+ * Parses pipe-delimited or unformatted invoice rows into ParsedProduct objects.
+ * Unformatted fallback rows are conservatively filtered to prevent PDF metadata
+ * and financial summary fragments from being treated as product names.
  */
 export function parseInvoiceLines(lines: string[]): ParsedProduct[] {
   const parsedProducts: ParsedProduct[] = [];
@@ -52,70 +69,46 @@ export function parseInvoiceLines(lines: string[]): ParsedProduct[] {
       if (!trimmedLine) continue;
 
       const upperLine = trimmedLine.toUpperCase();
-      const shouldSkip = skipKeywords.some(keyword => upperLine.includes(keyword));
-      if (shouldSkip) continue;
+      if (skipKeywords.some(keyword => upperLine.includes(keyword))) continue;
 
       const correctedLine = fixOcrMistakes(trimmedLine);
 
-      // Check if line is pipe-delimited structured output from tableReconstructor
       if (correctedLine.includes('|')) {
         const columns = correctedLine.split('|').map(col => col.trim());
         if (columns.length === 0) continue;
 
-        // Request normalized canonical fields from fieldNormalizer
         const normalized = normalizeFields(columns);
+        let rawProductName = stripLeadingRowIndex(normalized.productName || columns[0] || '');
 
-        let rawProductName = normalized.productName || columns[0] || '';
-        rawProductName = stripLeadingRowIndex(rawProductName);
-
-        // Discard row completely if productName equals standard header labels
-        if (headerLabels.includes(rawProductName.toLowerCase())) {
+        if (headerLabels.includes(rawProductName.toLowerCase()) || isNonProductLine(rawProductName)) {
           continue;
         }
 
         const quantity = normalized.quantity !== null && normalized.quantity !== undefined && String(normalized.quantity).trim() !== ''
-          ? parseFloat(String(normalized.quantity))
-          : null;
-
+          ? parseFloat(String(normalized.quantity)) : null;
         const costPrice = normalized.purchasePrice !== null && normalized.purchasePrice !== undefined && String(normalized.purchasePrice).trim() !== ''
-          ? parseFloat(String(normalized.purchasePrice))
-          : null;
-
-        // Never copy purchasePrice into MRP. If MRP is missing, leave it null.
+          ? parseFloat(String(normalized.purchasePrice)) : null;
         const mrp = normalized.mrp !== null && normalized.mrp !== undefined && String(normalized.mrp).trim() !== ''
-          ? parseFloat(String(normalized.mrp))
-          : null;
-
+          ? parseFloat(String(normalized.mrp)) : null;
         const gstPercent = normalized.gst !== null && normalized.gst !== undefined && String(normalized.gst).trim() !== ''
-          ? parseFloat(String(normalized.gst).replace(/%/g, '').trim())
-          : null;
-
-        const hsnCode = normalized.hsn || null;
-        const barcode = normalized.barcode || null;
-        const batchNumber = normalized.batch || null;
-        const expiryDate = normalized.expiry || null;
-        const unit = normalized.unit || null;
-
-        if (!rawProductName && quantity === null && costPrice === null) {
-          continue;
-        }
+          ? parseFloat(String(normalized.gst).replace(/%/g, '').trim()) : null;
 
         const parsedProduct: ParsedProduct = {
-          name: rawProductName || null,
+          name: rawProductName,
           quantity: isNaN(quantity as number) ? null : quantity,
           mrp: isNaN(mrp as number) ? null : mrp,
           costPrice: isNaN(costPrice as number) ? null : costPrice,
-          expiry: expiryDate || null,
-          batch: batchNumber || null,
+          expiry: normalized.expiry || null,
+          batch: normalized.batch || null,
           rawText: originalLine,
-          barcode: barcode || null,
-          sku: null,
+          barcode: normalized.barcode || null,
+          sku: normalized.sku || null,
           gstRate: isNaN(gstPercent as number) ? null : gstPercent,
           gstSlab: gstPercent !== null && !isNaN(gstPercent) ? `${gstPercent}%` : null,
           gstPercent: isNaN(gstPercent as number) ? null : gstPercent,
-          hsnCode: hsnCode || null,
+          hsnCode: normalized.hsn || null,
           weight: null,
-          unit: unit || null,
+          unit: normalized.unit || null,
           confidence: 100,
           manufacturingDate: normalized.manufacturingDate || null,
           mfgDate: normalized.manufacturingDate || null,
@@ -133,14 +126,12 @@ export function parseInvoiceLines(lines: string[]): ParsedProduct[] {
         continue;
       }
 
-      // Fallback unformatted string parser
-      let cleanedName = stripLeadingRowIndex(correctedLine);
-      if (headerLabels.includes(cleanedName.toLowerCase())) {
-        continue;
-      }
+      // Fallback unformatted string parser: only accept plausible product text.
+      const cleanedName = stripLeadingRowIndex(correctedLine);
+      if (headerLabels.includes(cleanedName.toLowerCase()) || isNonProductLine(cleanedName)) continue;
 
-      const parsedProduct: ParsedProduct = {
-        name: cleanedName || null,
+      parsedProducts.push({
+        name: cleanedName,
         quantity: null,
         mrp: null,
         costPrice: null,
@@ -159,10 +150,7 @@ export function parseInvoiceLines(lines: string[]): ParsedProduct[] {
         confidence: 100,
         manufacturingDate: null,
         mfgDate: null
-      };
-
-      parsedProducts.push(parsedProduct);
-
+      });
     } catch (error) {
       console.error('Error parsing line:', error);
     }
