@@ -126,6 +126,13 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
     }
 
     const reconstructedRows: StructuredRow[] = reconstructInvoiceTable(fullText);
+    // Native PDF extraction is coordinate-tagged. If its table cannot be
+    // reconstructed, do not pass hundreds of layout fragments (coordinates,
+    // headers, addresses and totals) into the generic line parser as products.
+    const hasNativePdfCoordinates = /^\\s*\\[-?\\d+(?:\\.\\d+)?,-?\\d+(?:\\.\\d+)?\\]/m.test(fullText);
+    if (hasNativePdfCoordinates && reconstructedRows.length === 0) {
+      throw new Error('Could not identify the invoice item table. No products were imported. Please upload a clearer PDF or an image of the invoice.');
+    }
     if (reconstructedRows.length > 0) {
       const normalizedRows = ['productName | hsn | quantity | unit | purchasePrice | mrp | batch | expiry | manufacturingDate | gst | ptr | pts | netRate | cgst | sgst | igst | barcode | sku | manufacturer | brand'];
       for (const rowObj of reconstructedRows) {
