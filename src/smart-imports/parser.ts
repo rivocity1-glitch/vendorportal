@@ -21,7 +21,7 @@ function extractPackSize(name: string): { packSize: string | null; weight: strin
   if (!name) return { packSize: null, weight: null };
   // Prefer an explicit number + unit token; avoid treating MRP, HSN, GST or invoice
   // quantities as pack sizes by requiring a recognised physical/package unit.
-  const match = name.match(/\\b(\\d+(?:\\.\\d+)?)\\s*(kg|kgs|kilograms?|gm|gms?|grams?|mg|milligrams?|ltr|litres?|liters?|ml|millilitres?|milliliters?)\\b/i);
+  const match = name.match(/\\b(\\d+(?:\\.\\d+)?)\\s*(kg|kgs|kilograms?|gm|gms?|grams?|mg|milligrams?|ltr|litres?|liters?|ml|millilitres?|milliliters?|pcs?|pieces?|tabs?|tablets?|capsules?|sachets?|packs?)\\b/i);
   if (!match) return { packSize: null, weight: null };
   const amount = Number(match[1]);
   if (!Number.isFinite(amount) || amount <= 0) return { packSize: null, weight: null };
@@ -29,7 +29,12 @@ function extractPackSize(name: string): { packSize: string | null; weight: strin
   const unit = /^(kg|kgs|kilogram|kilograms)$/.test(rawUnit) ? 'kg'
     : /^(gm|g|gram|grams)$/.test(rawUnit) ? 'g'
     : /^(mg|milligram|milligrams)$/.test(rawUnit) ? 'mg'
-    : /^(ltr|litre|litres|liter|liters)$/.test(rawUnit) ? 'L' : 'ml';
+    : /^(ltr|litre|litres|liter|liters)$/.test(rawUnit) ? 'L'
+    : /^(pc|pcs|piece|pieces)$/.test(rawUnit) ? 'pcs'
+    : /^(tab|tabs|tablet|tablets)$/.test(rawUnit) ? 'tablets'
+    : /^(capsule|capsules)$/.test(rawUnit) ? 'capsules'
+    : /^(sachet|sachets)$/.test(rawUnit) ? 'sachets'
+    : /^(pack|packs)$/.test(rawUnit) ? 'packs' : 'ml';
   const normalizedAmount = Number.isInteger(amount) ? String(amount) : String(amount);
   const packSize = `${normalizedAmount} ${unit}`;
   return { packSize, weight: packSize };
