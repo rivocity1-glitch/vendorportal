@@ -290,7 +290,7 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
     const categoryMatch = matchCategory(product);
     const productMatch = engineMatches.get(i) || { productId: '', confidence: 0, matchType: 'None' as const, decision: 'review' as const, reviewReason: 'No catalogue matching decision was returned.' };
 
-    // For CSVs, the explicit Vendor Category always wins over name-based guessing.
+    // A confident product-name classification wins over supplier-provided category labels. Generic or unknown names may fall back to a valid supplied leaf category.
     const finalCategory = resolveCategoryId(product, categories, categoryMatch.categoryName);
     const finalStock = product.quantity ?? DEFAULT_IMPORT_VALUES.STOCK;
     const hasUsablePrice = product.sellingPrice !== null && product.sellingPrice !== undefined && Number(product.sellingPrice) > 0;
