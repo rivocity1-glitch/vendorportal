@@ -39,32 +39,24 @@ function resolveCategoryId(product: ParsedProduct, categories: { id: string; nam
     if (exact) return exact.id;
 
     const aliases: Record<string, string[]> = {
-      pharmacy: ['medical'],
-      'pet store': ['pet food'],
-      'pet supplies': ['pet food'],
-      'general store': ['grocery'],
-      'grocery store': ['grocery'],
-      'supermarket': ['grocery'],
-      'convenience store': ['grocery'],
-      'fruit vegetable store': ['fruits and vegetables'],
+      'pet store': ['pet food and treats'],
+      'pet supplies': ['pet food and treats'],
       'dairy store': ['dairy'],
       'bakery store': ['bakery'],
-      'beverage store': ['fruit juices and drinks'],
       'juices fruit drinks': ['fruit juices and drinks'],
       'fruit drinks': ['fruit juices and drinks'],
       'juice drinks': ['fruit juices and drinks'],
       'soft drinks': ['soft drinks and soda'],
-      'energy drinks': ['soft drinks and soda'],
-      'soft drinks energy drinks': ['soft drinks and soda'],
-      'beauty cosmetics': ['personal care'],
-      hardware: ['tools and hardware'],
-      'hardware store': ['tools and hardware'],
+      'energy drinks': ['health and energy drinks'],
+      'energy drink': ['health and energy drinks'],
+      'beauty cosmetics': ['skin care'],
+      hardware: ['hardware and tools'],
+      'hardware store': ['hardware and tools'],
       stationery: ['stationery'],
       electronics: ['electronics'],
-      fashion: ['fashion'],
-      'fashion store': ['fashion'],
       'mobile shop': ['smartphones'],
-      grocery: ['grocery']
+      fashion: ['clothing'],
+      'fashion store': ['clothing']
     };
 
     const candidates = aliases[supplied] ?? [];
