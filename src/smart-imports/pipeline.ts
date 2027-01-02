@@ -357,26 +357,23 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
     const categoryUnassigned = !resolvedCategory;
     const finalCategory = resolvedCategory || otherCategoryId;
     const finalStock = product.quantity ?? DEFAULT_IMPORT_VALUES.STOCK;
-    const hasUsablePrice = product.sellingPrice !== null && product.sellingPrice !== undefined && Number(product.sellingPrice) > 0;
-
     let status: typeof IMPORT_STATUS[keyof typeof IMPORT_STATUS];
     // Tabular supplier rows may omit the vendor selling price. Keep them selectable;
     // the database creates an inactive vendor offer until the vendor supplies a selling price and stock.
     const hasVerifiedCatalogueMatch = productMatch.matchType === 'Exact'
       || (productMatch.matchType === 'Fuzzy' && productMatch.matchMethod === 'fuzzy_verified');
-    if (!product.name || (!isTabularFile(file) && !hasUsablePrice)) {
+    if (!product.name?.trim()) {
+      // Rows without a product name cannot become catalogue entries.
       status = IMPORT_STATUS.NEEDS_REVIEW;
       needsReviewCount++;
-    } else if (productMatch.decision === 'new' || isTabularFile(file)) {
-      status = IMPORT_STATUS.NEW;
-      newProductsCount++;
     } else if (productMatch.decision === 'match' && hasVerifiedCatalogueMatch) {
       status = IMPORT_STATUS.MATCH_FOUND;
       existingProductsCount++;
     } else {
-      // Possible duplicate or insufficient identity: do not create a second SKU.
-      status = IMPORT_STATUS.NEEDS_REVIEW;
-      needsReviewCount++;
+      // Keep every named invoice row importable. Unmatched or ambiguous identities
+      // become provisional system-pending SKUs and can be reconciled later.
+      status = IMPORT_STATUS.NEW;
+      newProductsCount++;
     }
 
     const catalogueDetails = productMatch.productId
