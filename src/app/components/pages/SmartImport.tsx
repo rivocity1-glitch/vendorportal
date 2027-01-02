@@ -155,21 +155,45 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
       if (authError || !user) throw new Error("Authentication failed: no active vendor session was found.");
       const { data: vendor, error: vendorError } = await supabase.from("vendors").select("id").eq("auth_user_id", user.id).single();
       if (vendorError || !vendor) throw new Error(vendorError?.message || "Could not identify the active vendor account.");
-      const { data: priorImport, error: duplicateError } = await supabase
-        .from("vendor_smart_import_documents")
-        .select("file_name, imported_at")
-        .eq("vendor_id", vendor.id)
-        .eq("file_sha256", sha256)
-        .order("imported_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (duplicateError) throw new Error(`Could not check duplicate imports: ${duplicateError.message}`);
-
       const result = await runImportPipeline(file);
       if (result.items.length === 0) {
         throw new Error('No products were detected. For CSV files, include a Product Name column and at least one price or quantity column.');
       }
 
+      // Detect duplicates by exact file bytes OR by the supplier's bill identity.
+      // Vendors often re-download, rename, or rescan the same invoice, changing
+      // its bytes while keeping the same supplier + invoice number + date.
+      const documentNumber = String(result.documentMetadata.documentNumber || "").trim();
+      const supplierName = String(result.documentMetadata.supplierName || "").trim();
+      const documentDate = String(result.documentMetadata.documentDate || "").trim();
+      let priorImportQuery = supabase
+        .from("vendor_smart_import_documents")
+        .select("file_name, imported_at")
+        .eq("vendor_id", vendor.id)
+        .order("imported_at", { ascending: false })
+        .limit(1);
+      const { data: hashMatch, error: hashError } = await priorImportQuery
+        .eq("file_sha256", sha256)
+        .maybeSingle();
+      if (hashError) throw new Error(`Could not check duplicate imports: ${hashError.message}`);
+
+      let billMatch = null;
+      if (documentNumber && documentDate) {
+        let billQuery = supabase
+          .from("vendor_smart_import_documents")
+          .select("file_name, imported_at")
+          .eq("vendor_id", vendor.id)
+          .eq("document_number", documentNumber)
+          .eq("document_date", documentDate)
+          .order("imported_at", { ascending: false })
+          .limit(1);
+        if (supplierName) billQuery = billQuery.ilike("supplier_name", supplierName);
+        const { data, error: billError } = await billQuery.maybeSingle();
+        if (billError) throw new Error(`Could not check duplicate bill numbers: ${billError.message}`);
+        billMatch = data;
+      }
+
+      const priorImport = hashMatch || billMatch;
       setSourceFile({ name: file.name, sha256 });
       setDuplicateAcknowledged(false);
       setDuplicateImport(priorImport ? { fileName: priorImport.file_name, importedAt: priorImport.imported_at } : null);
@@ -1055,8 +1079,8 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                 className="min-h-9 px-4 py-2 rounded-lg bg-[#10B981] hover:bg-[#059669] text-white text-sm font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                {isLoading ? "Processing..." : "Process Import"}
-                ({items.filter(i => i.selected && i.status !== "Needs Review").length} import · {items.filter(i => i.status === "Needs Review").length} review)
+                {isLoading ? "Processing..." : "Import"}
+                ({items.filter(i => i.selected && i.status !== "Needs Review").length})
               </button>
 
             </div>
