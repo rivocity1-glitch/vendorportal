@@ -296,11 +296,11 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
         ? method : null;
       const potentialMatchCount = Number(classified?.potential_match_count || 0);
       const reviewReason = classified?.decision !== 'review' ? null
-        : !product.brand ? 'Brand is missing; Rivo cannot safely identify the manufacturer.'
-        : !(product.packSize || product.weight) ? 'Pack size is missing; Rivo cannot verify the exact sellable SKU.'
+        : !product.brand ? 'Brand is missing; Rivocity cannot safely identify the manufacturer.'
+        : !(product.packSize || product.weight) ? 'Pack size is missing; Rivocity cannot verify the exact sellable SKU.'
         : product.barcode ? 'The supplied barcode did not resolve to one unique compatible master product.'
         : potentialMatchCount > 0
-          ? `Rivo found ${potentialMatchCount} similar catalogue candidate(s) with the same brand and pack size, but no unique product/variant match.`
+          ? `Rivocity found ${potentialMatchCount} similar catalogue candidate(s) with the same brand and pack size, but no unique product/variant match.`
           : 'The product identity is incomplete or does not meet the safe auto-match rules. Add a barcode or clearer variant/packaging details.';
 
       engineMatches.set(offset + localIndex, {
@@ -347,8 +347,15 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
     const productMatch = engineMatches.get(i) || { productId: '', confidence: 0, matchType: 'None' as const, decision: 'review' as const, reviewReason: 'No catalogue matching decision was returned.' };
 
     // A confident product-name classification wins over supplier-provided category labels. Generic or unknown names may fall back to a valid supplied leaf category.
-    const finalCategory = databaseCategoryIds[i]
+    const resolvedCategory = databaseCategoryIds[i]
       || resolveCategoryId(product, categories, categoryMatch.categoryName);
+    // Never drop an otherwise valid product because category classification failed.
+    // Route it to the active "Other" leaf category and visibly flag it for correction.
+    const otherCategoryId = categories.find((category: any) =>
+      String(category.name || "").trim().toLowerCase() === "other"
+    )?.id || null;
+    const categoryUnassigned = !resolvedCategory;
+    const finalCategory = resolvedCategory || otherCategoryId;
     const finalStock = product.quantity ?? DEFAULT_IMPORT_VALUES.STOCK;
     const hasUsablePrice = product.sellingPrice !== null && product.sellingPrice !== undefined && Number(product.sellingPrice) > 0;
 
@@ -385,6 +392,7 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
       // OCR rows missing a vendor selling price require manual review; tabular supplier rows may be imported inactive.
       selected: status !== IMPORT_STATUS.NEEDS_REVIEW,
       category: finalCategory,
+      categoryUnassigned,
       stock: finalStock,
       unit: product.unit ?? null,
       packSize: product.packSize ?? null,
