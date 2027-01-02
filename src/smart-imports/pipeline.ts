@@ -166,6 +166,23 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
     throw new Error(`Could not load product categories: ${categoriesError.message}`);
   }
 
+  // Use the database resolver as the authoritative product-name classifier.
+  // Do not pass supplier categories here: invoice category columns can be wrong
+  // (e.g. food products labelled Hair Care). Unknown names fall back to the
+  // local matcher / manual review rather than inheriting a bad supplier label.
+  const databaseCategoryIds = await Promise.all(parsedProducts.map(async (product) => {
+    if (!product.name?.trim()) return null;
+    const { data, error } = await supabase.rpc('rivocity_resolve_leaf_category', {
+      p_product_name: product.name.trim(),
+      p_source_category: null
+    });
+    if (error) {
+      console.warn(`Database category resolution failed for "${product.name}":`, error.message);
+      return null;
+    }
+    return typeof data === 'string' && data ? data : null;
+  }));
+
   const engineMatches = new Map<number, {
     productId: string;
     confidence: number;
@@ -291,7 +308,8 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
     const productMatch = engineMatches.get(i) || { productId: '', confidence: 0, matchType: 'None' as const, decision: 'review' as const, reviewReason: 'No catalogue matching decision was returned.' };
 
     // A confident product-name classification wins over supplier-provided category labels. Generic or unknown names may fall back to a valid supplied leaf category.
-    const finalCategory = resolveCategoryId(product, categories, categoryMatch.categoryName);
+    const finalCategory = databaseCategoryIds[i]
+      || resolveCategoryId(product, categories, categoryMatch.categoryName);
     const finalStock = product.quantity ?? DEFAULT_IMPORT_VALUES.STOCK;
     const hasUsablePrice = product.sellingPrice !== null && product.sellingPrice !== undefined && Number(product.sellingPrice) > 0;
 
