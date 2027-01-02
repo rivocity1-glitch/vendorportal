@@ -74,6 +74,7 @@ export interface ReviewItem extends ParsedProduct {
   id: string;
   selected: boolean;
   category: string | null;
+  categoryUnassigned?: boolean;
   stock: number | null;
   status: 'New' | 'Match Found' | 'Needs Review';
   productMatch: ProductMatch | null;
