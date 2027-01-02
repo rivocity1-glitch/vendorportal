@@ -958,7 +958,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
               <label className="text-xs font-medium text-muted-foreground">Document type
                 <select value={documentMetadata.documentType} onChange={e => setDocumentMetadata(current => ({ ...current, documentType: e.target.value }))} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground">
-                  {['Tax Invoice','Invoice','Purchase Bill','Delivery Challan','Credit Note','Debit Note','Receipt','CSV Purchase Record','Excel Purchase Record','Other Document'].map(value => <option key={value} value={value}>{value}</option>)}
+                  {['Tax Invoice','Invoice','Purchase Bill','Delivery Challan','Credit Note','Debit Note','Receipt','CSV Purchase Record','Excel Workbook (.xlsx)','Other Document'].map(value => <option key={value} value={value}>{value}</option>)}
                 </select>
               </label>
               <label className="text-xs font-medium text-muted-foreground">Bill / document number

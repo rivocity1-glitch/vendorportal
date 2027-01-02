@@ -85,7 +85,7 @@ function extractDocumentMetadata(text: string, file: File): ImportDocumentMetada
     : /purchase\s*bill/i.test(flat) ? 'Purchase Bill'
     : /receipt/i.test(flat) ? 'Receipt'
     : /\.csv$/i.test(file.name) ? 'CSV Purchase Record'
-    : /\.xlsx$/i.test(file.name) ? 'Excel Purchase Record' : 'Other Document';
+    : /\.xlsx$/i.test(file.name) ? 'Excel Workbook (.xlsx)' : 'Other Document';
   const numberMatch = flat.match(/(?:invoice|bill|challan|voucher)\s*(?:no\.?|number|#)\s*[:#-]?\s*([A-Z0-9][A-Z0-9\/-]{1,30})/i);
   const dateMatch = flat.match(/(?:invoice|bill|challan|document)?\s*date\s*[:#-]?\s*(\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}|\d{4}[\/-]\d{1,2}[\/-]\d{1,2})/i)
     || flat.match(/\bdate\s*[:#-]?\s*(\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4})/i);
