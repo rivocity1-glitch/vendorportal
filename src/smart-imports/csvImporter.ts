@@ -208,7 +208,7 @@ export async function parseCsvFile(file: File): Promise<ParsedProduct[]> {
             quantity,
             costPrice,
             purchaseRate: costPrice ?? parseNumber(normalized.ptr),
-            ptr: parseNumber(normalized.ptr),
+            ptr: costPrice ?? parseNumber(normalized.ptr),
             pts: parseNumber(normalized.pts),
             scheme: String(normalized.scheme ?? '').trim() || null,
             schemeDiscount: parseNumber(normalized.schemeDiscount),
