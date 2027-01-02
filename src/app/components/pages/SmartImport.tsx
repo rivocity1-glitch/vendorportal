@@ -1,5 +1,5 @@
 import React, { useState, useRef, useMemo, useEffect } from "react";
-import { ArrowLeft, Upload, Loader2, Save, Plus, Minus } from "lucide-react";
+import { ArrowLeft, Upload, Loader2, Save, Plus, Minus, Columns3 } from "lucide-react";
 import { runImportPipeline } from "../../../smart-imports/pipeline";
 import { ReviewItem, ImportSummary } from "../../../smart-imports/types";
 import { supabase } from "../../../lib/supabase";
@@ -12,6 +12,21 @@ interface DatabaseCategory {
   id: string;
   name: string;
 }
+
+const IMPORT_COLUMNS = [
+  { key: "packSize", label: "Pack Size", type: "text" }, { key: "variant", label: "Variant", type: "text" },
+  { key: "packagingType", label: "Packaging", type: "text" }, { key: "hsnCode", label: "HSN Code", type: "text" },
+  { key: "gstPercent", label: "GST %", type: "number" }, { key: "gstSlab", label: "GST Slab", type: "text" },
+  { key: "cgst", label: "CGST", type: "number" }, { key: "sgst", label: "SGST", type: "number" },
+  { key: "igst", label: "IGST", type: "number" }, { key: "batch", label: "Batch No", type: "text" },
+  { key: "expiry", label: "Expiry Date", type: "text" }, { key: "manufacturingDate", label: "Manufacturing Date", type: "text" },
+  { key: "brand", label: "Brand", type: "text" }, { key: "manufacturer", label: "Manufacturer", type: "text" },
+  { key: "barcode", label: "Barcode", type: "text" }, { key: "sku", label: "SKU", type: "text" },
+  { key: "weight", label: "Weight", type: "text" }, { key: "subcategory", label: "Subcategory", type: "text" },
+  { key: "purchaseRate", label: "Purchase Rate (PTR)", type: "number" }, { key: "pts", label: "PTS", type: "number" },
+  { key: "sellingPrice", label: "Selling Rate", type: "number" }, { key: "mrp", label: "MRP", type: "number" }
+] as const;
+const DEFAULT_IMPORT_COLUMNS = ["packSize", "variant", "purchaseRate", "sellingPrice", "mrp"];
 
 const normalizeText = (value: unknown): string => {
   if (value === null || value === undefined) return "";
@@ -50,7 +65,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
   const [error, setError] = useState<string | null>(null);
   const [items, setItems] = useState<ReviewItem[]>([]);
   const [summary, setSummary] = useState<ImportSummary | null>(null);
-  const [categories, setCategories] = useState<DatabaseCategory[]>([]);
+  const [categories, setCategories] = useState<DatabaseCategory[]>([]);\n  const [visibleColumns, setVisibleColumns] = useState<string[]>(DEFAULT_IMPORT_COLUMNS);\n  const [showColumnPicker, setShowColumnPicker] = useState(false);
   const [sourceFile, setSourceFile] = useState<{ name: string; sha256: string } | null>(null);
   const [duplicateImport, setDuplicateImport] = useState<{ importedAt: string; fileName: string } | null>(null);
   const [duplicateAcknowledged, setDuplicateAcknowledged] = useState(false);
@@ -1007,7 +1022,18 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
 
           <div className="bg-card rounded-xl border border-border overflow-hidden shadow-sm w-full">
 
-            <div
+            <div className="flex items-center justify-between gap-3 px-1">
+            <p className="text-xs text-muted-foreground">Choose which details to show. Product and category stay visible.</p>
+            <div className="relative">
+              <button type="button" onClick={() => setShowColumnPicker(value => !value)} className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-medium hover:bg-muted"><Columns3 className="h-4 w-4" /> Columns ({visibleColumns.length})</button>
+              {showColumnPicker && <div className="absolute right-0 top-11 z-50 max-h-80 w-64 overflow-y-auto rounded-xl border border-border bg-card p-3 shadow-xl">
+                <div className="mb-2 flex items-center justify-between"><span className="text-sm font-semibold">Import columns</span><button type="button" onClick={() => setVisibleColumns(DEFAULT_IMPORT_COLUMNS)} className="text-xs text-[#10B981]">Reset</button></div>
+                {IMPORT_COLUMNS.map(column => <label key={column.key} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-muted"><input type="checkbox" checked={visibleColumns.includes(column.key)} onChange={event => setVisibleColumns(current => event.target.checked ? [...current, column.key] : current.filter(key => key !== column.key))} className="rounded border-border text-[#10B981]" />{column.label}</label>)}
+              </div>}
+            </div>
+          </div>
+
+          <div
               ref={topScrollRef}
               onScroll={handleTopScroll}
               className="smart-import-horizontal-scrollbar overflow-x-auto overflow-y-hidden border-b border-border bg-muted/30"
@@ -1017,7 +1043,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
             >
               <div
                 style={{
-                  width: "3100px",
+                  width: `${Math.max(850, 620 + visibleColumns.length * 132)}px`,
                   height: "1px"
                 }}
               />
@@ -1028,7 +1054,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
               onScroll={handleBottomScroll}
               className="smart-import-horizontal-scrollbar overflow-x-auto w-full relative"
             >
-              <table className="min-w-[1900px] w-full whitespace-nowrap border-collapse table-auto">
+              <table className="w-full whitespace-nowrap border-collapse table-auto">
 
                 <thead>
                   <tr className="border-b border-border bg-muted/40 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -1059,39 +1085,10 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                       Category
                     </th>
 
-                    {[
-                      ["Stock to Add", "stock"],
-                      ["Pack Size", "packSize"],
-                      ["Variant", "variant"],
-                      ["Packaging", "packagingType"],
-                      ["HSN Code", "hsnCode"],
-                      ["GST %", "gstPercent"],
-                      ["GST Slab", "gstSlab"],
-                      ["CGST", "cgst"],
-                      ["SGST", "sgst"],
-                      ["IGST", "igst"],
-                      ["Batch No", "batch"],
-                      ["Expiry Date", "expiry"],
-                      ["Manufacturing Date", "manufacturingDate"],
-                      ["Brand", "brand"],
-                      ["Manufacturer", "manufacturer"],
-                      ["Barcode", "barcode"],
-                      ["SKU", "sku"],
-                      ["Weight", "weight"],
-                      ["Subcategory", "subcategory"],
-                      ["Purchase Rate", "purchaseRate"],
-                      ["PTR", "ptr"],
-                      ["PTS", "pts"],
-                      ["Selling Rate", "sellingPrice"],
-                      ["MRP", "mrp"]
-                    ].map(([label]) => (
-                      <th
-                        key={label}
-                        className="px-4 py-3 text-left min-w-[120px]"
-                      >
-                        {label}
-                      </th>
-                    ))}
+                    <><th className="px-4 py-3 text-left min-w-[120px]">Stock to Add</th>
+                    {IMPORT_COLUMNS.filter(column => visibleColumns.includes(column.key)).map(column => (
+                      <th key={column.key} className="px-4 py-3 text-left min-w-[120px]">{column.label}</th>
+                    ))}</>
 
                     <th className="px-4 py-3 text-left min-w-[120px]">
                       Status
@@ -1210,152 +1207,20 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                         </div>
                       </td>
 
-                      <td className="px-4 py-2">
-                        <input
-                          value={item.packSize || ""}
-                          onChange={e =>
-                            updateItemField(
-                              item.id,
-                              "packSize",
-                              e.target.value
-                            )
-                          }
-                          className={inputClass}
-                        />
-                      </td>
+                                            {IMPORT_COLUMNS.filter(column => visibleColumns.includes(column.key)).map(column => {
+                        const field = column.key;
+                        const value = field === "purchaseRate" ? (item.purchaseRate ?? item.ptr ?? item.costPrice ?? "") : (item as any)[field] ?? "";
+                        return <td key={field} className="px-4 py-2"><input type={column.type} value={value}
+                          onChange={e => {
+                            const nextValue = column.type === "number" ? (e.target.value === "" ? null : Number(e.target.value)) : e.target.value;
+                            if (field === "purchaseRate") {
+                              updateItemField(item.id, "purchaseRate", nextValue);
+                              updateItemField(item.id, "ptr", nextValue);
+                            } else updateItemField(item.id, field as keyof ReviewItem, nextValue);
+                          }} className={inputClass} /></td>;
+                      })}
 
-                      <td className="px-4 py-2">
-                        <input
-                          value={item.variant || ""}
-                          onChange={e => updateItemField(item.id, "variant", e.target.value)}
-                          className={inputClass}
-                        />
-                      </td>
-
-                      <td className="px-4 py-2">
-                        <input
-                          value={item.packagingType || ""}
-                          onChange={e => updateItemField(item.id, "packagingType", e.target.value)}
-                          className={inputClass}
-                        />
-                      </td>
-
-                      <td className="px-4 py-2">
-                        <input
-                          value={
-                            item.hsnCode ||
-                            item.hsn ||
-                            ""
-                          }
-                          onChange={e =>
-                            updateItemField(
-                              item.id,
-                              "hsnCode",
-                              e.target.value
-                            )
-                          }
-                          className={inputClass}
-                        />
-                      </td>
-
-                      <td className="px-4 py-2">
-                        <input
-                          type="number"
-                          value={
-                            item.gstPercent ??
-                            item.gst ??
-                            ""
-                          }
-                          onChange={e =>
-                            updateItemField(
-                              item.id,
-                              "gstPercent",
-                              e.target.value === ""
-                                ? null
-                                : Number(
-                                    e.target.value
-                                  )
-                            )
-                          }
-                          className={inputClass}
-                        />
-                      </td>
-
-                      {[
-                        ["gstSlab", item.gstSlab],
-                        ["cgst", item.cgst],
-                        ["sgst", item.sgst],
-                        ["igst", item.igst],
-                        ["batch", item.batch],
-                        ["expiry", item.expiry],
-                        [
-                          "manufacturingDate",
-                          item.manufacturingDate
-                        ],
-                        ["brand", item.brand],
-                        [
-                          "manufacturer",
-                          item.manufacturer
-                        ],
-                        ["barcode", item.barcode],
-                        ["sku", item.sku],
-                        ["weight", item.weight],
-                        ["subcategory", item.subcategory],
-                        ["purchaseRate", item.purchaseRate],
-                        ["ptr", item.ptr],
-                        ["pts", item.pts],
-                        ["sellingPrice", item.sellingPrice],
-                        ["mrp", item.mrp]
-                      ].map(([field, value]) => (
-                        <td
-                          key={field}
-                          className="px-4 py-2"
-                        >
-                          <input
-                            type={
-                              [
-                                "cgst",
-                                "sgst",
-                                "igst",
-                                "purchaseRate",
-                                "ptr",
-                                "pts",
-                                "sellingPrice",
-                                "mrp"
-                              ].includes(String(field))
-                                ? "number"
-                                : "text"
-                            }
-                            value={
-                              value ??
-                              ""
-                            }
-                            onChange={e =>
-                              updateItemField(
-                                item.id,
-                                field as keyof ReviewItem,
-                                [
-                                  "cgst",
-                                  "sgst",
-                                  "igst",
-                                  "purchaseRate",
-                                  "sellingPrice",
-                                  "mrp"
-                                ].includes(String(field))
-                                  ? e.target.value === ""
-                                    ? null
-                                    : Number(
-                                        e.target.value
-                                      )
-                                  : e.target.value
-                              )
-                            }
-                            className={inputClass}
-                          />
-                        </td>
-                      ))}
-
-                      <td className="px-4 py-2">
+<td className="px-4 py-2">
                         <span
                           className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold ${
                             statusStyles[
