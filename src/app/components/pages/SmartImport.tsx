@@ -616,6 +616,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         name: (item.catalogProductName || item.name)?.trim() || "",
         sourceName: (item.sourceName || item.name)?.trim() || "",
         createCatalogueProduct: item.status === "New",
+        systemPendingCatalogue: item.status === "New",
         catalogueReviewReason: item.catalogueReviewReason || null,
         // Preserve an exported catalogue ID; it is revalidated against the
         // edited brand, pack size, variant and packaging before import.
