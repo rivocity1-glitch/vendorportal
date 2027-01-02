@@ -1045,7 +1045,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
             >
               <div
                 style={{
-                  width: `${Math.max(850, 620 + visibleColumns.length * 132)}px`,
+                  width: `${Math.max(980, 48 + 360 + 190 + 150 + visibleColumns.length * 152 + 140)}px`,
                   height: "1px"
                 }}
               />
@@ -1056,12 +1056,17 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
               onScroll={handleBottomScroll}
               className="smart-import-horizontal-scrollbar overflow-x-auto w-full relative"
             >
-              <table className="w-full whitespace-nowrap border-collapse table-auto">
+              <table
+                className="w-max min-w-full whitespace-nowrap border-collapse table-fixed"
+                style={{
+                  minWidth: `${48 + 360 + 190 + 150 + visibleColumns.length * 152 + 140}px`
+                }}
+              >
 
                 <thead>
                   <tr className="border-b border-border bg-muted/40 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
 
-                    <th className="px-4 py-3 text-left w-12 sticky left-0 z-30 bg-card border-r border-border">
+                    <th className="w-12 min-w-12 px-3 py-3 text-left sticky left-0 z-40 bg-card border-r border-border">
                       <input
                         type="checkbox"
                         checked={
@@ -1079,20 +1084,20 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                       />
                     </th>
 
-                    <th className="px-4 py-3 text-left sticky left-[48px] z-30 bg-card border-r border-border min-w-[200px]">
+                    <th className="w-[360px] min-w-[360px] px-3 py-3 text-left sticky left-12 z-40 bg-card border-r border-border">
                       Product
                     </th>
 
-                    <th className="px-4 py-3 text-left sticky left-[248px] z-30 bg-card border-r-2 border-border/80 min-w-[170px]">
+                    <th className="w-[190px] min-w-[190px] px-3 py-3 text-left border-r border-border/80">
                       Category
                     </th>
 
-                    <><th className="px-4 py-3 text-left min-w-[120px]">Stock to Add</th>
+                    <><th className="w-[150px] min-w-[150px] px-3 py-3 text-left">Stock to Add</th>
                     {IMPORT_COLUMNS.filter(column => visibleColumns.includes(column.key)).map(column => (
-                      <th key={column.key} className="px-4 py-3 text-left min-w-[120px]">{column.label}</th>
+                      <th key={column.key} className="w-[152px] min-w-[152px] px-3 py-3 text-left">{column.label}</th>
                     ))}</>
 
-                    <th className="px-4 py-3 text-left min-w-[120px]">
+                    <th className="w-[140px] min-w-[140px] px-3 py-3 text-left">
                       Status
                     </th>
 
@@ -1106,7 +1111,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                       className="border-b border-border last:border-b-0 hover:bg-muted/20"
                     >
 
-                      <td className="px-4 py-2 sticky left-0 z-20 bg-card border-r border-border">
+                      <td className="w-12 min-w-12 px-3 py-2 sticky left-0 z-30 bg-card border-r border-border">
                         <input
                           type="checkbox"
                           checked={item.status === "Needs Review" ? false : item.selected}
@@ -1123,8 +1128,8 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                         />
                       </td>
 
-                      <td className="px-3 py-2 sticky left-[48px] z-20 bg-card border-r border-border">
-                        <div className="flex items-center gap-2 min-w-[210px]">
+                      <td className="w-[360px] min-w-[360px] px-3 py-2 sticky left-12 z-30 bg-card border-r border-border">
+                        <div className="flex w-full items-center gap-2">
                           <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-border bg-white flex items-center justify-center">
                             {item.imageUrl ? (
                               <img src={item.imageUrl} alt={item.name || "Product"} loading="lazy" className="h-full w-full object-contain" onError={e => { e.currentTarget.style.display = "none"; }} />
@@ -1135,7 +1140,8 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                           <input
                           value={item.name || ""}
                           readOnly={Boolean(item.catalogProductId)}
-                          title={item.catalogProductId ? "Canonical catalogue name — locked to the matched master product" : "No safe catalogue match; this row cannot be imported"}
+                          title={item.name || ""}
+                          aria-label={`Product name: ${item.name || "Unnamed product"}`}
                           onChange={e =>
                             updateItemField(
                               item.id,
@@ -1143,12 +1149,12 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                               e.target.value
                             )
                           }
-                          className={`w-48 h-9 px-2 text-sm border border-transparent hover:border-border rounded-lg bg-background focus:outline-none focus:border-[#10B981]`}
+                          className={`w-[280px] min-w-[280px] h-9 px-2 text-sm border border-transparent hover:border-border rounded-lg bg-background focus:outline-none focus:border-[#10B981]`}
                           />
                         </div>
                       </td>
 
-                      <td className="px-4 py-2 sticky left-[248px] z-20 bg-card border-r-2 border-border/80">
+                      <td className="w-[190px] min-w-[190px] px-3 py-2 border-r border-border/80">
                         <select
                           value={item.category || ""}
                           onChange={e =>
@@ -1158,7 +1164,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                               e.target.value
                             )
                           }
-                          className="w-40 h-9 px-2 text-sm border border-transparent hover:border-border rounded-lg bg-background focus:outline-none focus:border-[#10B981]"
+                          className="w-full h-9 px-2 text-sm border border-transparent hover:border-border rounded-lg bg-background focus:outline-none focus:border-[#10B981]"
                         >
                           <option value="">
                             Select
@@ -1177,7 +1183,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                         </select>
                       </td>
 
-                      <td className="px-4 py-2">
+                      <td className="w-[150px] min-w-[150px] px-3 py-2">
                         <div className="inline-flex h-9 items-center gap-1 rounded-lg border border-border bg-background px-1">
                           <button
                             type="button"
@@ -1212,7 +1218,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                                             {IMPORT_COLUMNS.filter(column => visibleColumns.includes(column.key)).map(column => {
                         const field = column.key;
                         const value = field === "purchaseRate" ? (item.purchaseRate ?? item.ptr ?? item.costPrice ?? "") : (item as any)[field] ?? "";
-                        return <td key={field} className="px-4 py-2"><input type={column.type} value={value}
+                        return <td key={field} className="w-[152px] min-w-[152px] px-3 py-2"><input type={column.type} value={value}
                           onChange={e => {
                             const nextValue = column.type === "number" ? (e.target.value === "" ? null : Number(e.target.value)) : e.target.value;
                             if (field === "purchaseRate") {
@@ -1222,7 +1228,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                           }} className={inputClass} /></td>;
                       })}
 
-<td className="px-4 py-2">
+<td className="w-[140px] min-w-[140px] px-3 py-2">
                         <span
                           className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold ${
                             statusStyles[
