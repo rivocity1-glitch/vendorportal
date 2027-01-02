@@ -34,7 +34,7 @@ function resolveCategoryId(product: ParsedProduct, categories: { id: string; nam
 
   const supplied = normalizeCategoryLabel(product.category ?? product.sourceCategory);
   // Generic parser defaults must not override a stronger product-name classification.
-  if (supplied && !['other', 'general', 'miscellaneous', 'uncategorized'].includes(supplied)) {
+  if (supplied && !['other', 'other and miscellaneous', 'general', 'miscellaneous', 'uncategorized', 'grocery', 'grocery and staples', 'beverages', 'drinks and beverages', 'dairy', 'personal care', 'beauty and personal care', 'home and living', 'household and cleaning', 'snacks and packaged foods'].includes(supplied)) {
     const exact = categories.find(c => normalizeCategoryLabel(c.name) === supplied);
     if (exact) return exact.id;
 
