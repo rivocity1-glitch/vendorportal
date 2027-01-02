@@ -229,6 +229,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         if (item.id !== id) return item;
 
         const updated = { ...item, [field]: value };
+        if (String(field) === "category") updated.categoryUnassigned = false;
         const isSellingPriceField = String(field) === "sellingPrice";
         if (
           isSellingPriceField &&
@@ -711,23 +712,23 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
             payload.catalogProductId = null;
             const potentialCount = Number(decision?.potential_match_count || 0);
             payload.catalogueReviewReason = !payload.brand
-              ? "Brand is missing; Rivo needs this field before it can create a reliable catalogue SKU."
+              ? "Brand is missing; Rivocity needs this field before it can create a reliable catalogue SKU."
               : !(payload.packSize || payload.weight)
-                ? "Pack size is missing; Rivo needs this field before it can create a reliable catalogue SKU."
+                ? "Pack size is missing; Rivocity needs this field before it can create a reliable catalogue SKU."
                 : payload.barcode
                   ? "The supplied barcode conflicts with an existing catalogue identity; this row must not be auto-created."
                   : potentialCount > 0
-                    ? `Rivo found ${potentialCount} similar catalogue candidate(s). A separate provisional SKU will be created and marked for automated catalogue reconciliation.`
+                    ? `Rivocity found ${potentialCount} similar catalogue candidate(s). A separate provisional SKU will be created and marked for automated catalogue reconciliation.`
                     : "The product identity needs additional data before a catalogue SKU can be created.";
 
-            if (payload.brand && (payload.packSize || payload.weight) && !payload.barcode) {
-              payload.createCatalogueProduct = true;
-              payload.systemPendingCatalogue = true;
-              systemPendingCount++;
-              importPayloads.push(payload);
-            } else {
-              throw new Error(`Cannot import "${payload.sourceName}" automatically: ${payload.catalogueReviewReason}`);
-            }
+            // Import every named product as a provisional system-pending SKU.
+            // Missing brand, pack size, category, or a conflicting barcode must
+            // be flagged for later correction, not silently excluded or queued
+            // for manual Admin Review.
+            payload.createCatalogueProduct = true;
+            payload.systemPendingCatalogue = true;
+            systemPendingCount++;
+            importPayloads.push(payload);
             continue;
           }
         }
@@ -1195,7 +1196,8 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                               e.target.value
                             )
                           }
-                          className="w-full h-9 px-2 text-sm border border-transparent hover:border-border rounded-lg bg-background focus:outline-none focus:border-[#10B981]"
+                          className={`w-full h-9 px-2 text-sm rounded-lg bg-background focus:outline-none focus:border-[#10B981] ${item.categoryUnassigned ? "border-2 border-amber-500 bg-amber-50/70 dark:bg-amber-950/20" : "border border-transparent hover:border-border"}`}
+                          title={item.categoryUnassigned ? "Automatically assigned to Other. Select the correct category when known." : "Product category"}
                         >
                           <option value="">
                             Select
@@ -1212,6 +1214,11 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                             )
                           )}
                         </select>
+                        {item.categoryUnassigned && (
+                          <div className="mt-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                            ⚠ No category assigned · placed in Other
+                          </div>
+                        )}
                       </td>
 
                       <td className="w-[150px] min-w-[150px] px-3 py-2">
