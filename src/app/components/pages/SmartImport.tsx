@@ -323,7 +323,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
       low_stock_threshold:
         item.lowStockThreshold ?? 5,
 
-      status: price !== null && Number(item.stock ?? 0) > 0 ? "active" : "inactive",
+      status: effectiveSellingPrice !== null && Number(item.stock ?? 0) > 0 ? "active" : "inactive",
 
       barcode:
         item.barcode ?? null,
