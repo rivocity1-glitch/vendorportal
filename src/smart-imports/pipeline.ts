@@ -93,11 +93,17 @@ function extractDocumentMetadata(text: string, file: File): ImportDocumentMetada
   const supplierCandidates = (gstIndex >= 0 ? lines.slice(Math.max(0, gstIndex - 5), gstIndex + 1).reverse() : lines.slice(0, 12))
     .filter(line => /[A-Za-z]{3}/.test(line))
     .filter(line => !/tax invoice|original for|duplicate for|triplicate|gstin|phone|email|state|place of supply|invoice no|bill no|date:/i.test(line));
-  const supplierName = supplierCandidates.find(line => {
+  const isCompanyHeading = (line: string) => {
     const letters = line.match(/[A-Za-z]/g) || [];
     const upper = line.match(/[A-Z]/g) || [];
-    return letters.length >= 5 && upper.length / letters.length > 0.65 && line.length <= 90;
-  }) || '';
+    const words = line.match(/[A-Za-z]{2,}/g) || [];
+    return letters.length >= 8 && words.length >= 2 && upper.length / letters.length > 0.72
+      && line.length <= 100
+      && !/tax invoice|original for|duplicate for|triplicate|gstin|phone|email|state|place of supply|invoice|bill to|ship to|date|address/i.test(line);
+  };
+  const billToIndex = lines.findIndex(line => /\bbill\s*to\b/i.test(line));
+  const headerLines = lines.slice(0, billToIndex >= 0 ? billToIndex : Math.min(lines.length, 18));
+  const supplierName = headerLines.find(isCompanyHeading) || supplierCandidates.find(isCompanyHeading) || '';
   const parsedDate = dateMatch?.[1] || '';
   const dmy = parsedDate.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})$/);
   const documentDate = dmy ? `${dmy[3].length === 2 ? `20${dmy[3]}` : dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}` : parsedDate;
@@ -180,7 +186,7 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
       if (!selectedTemplate) selectedTemplate = invoiceTemplates[invoiceTemplates.length - 1];
       if (!selectedTemplate) throw new Error('Unsupported invoice format.');
       const cleanLines = selectedTemplate.parse(fullText);
-      if (cleanLines.length === 0) return { items: [], summary: { total: 0, newProducts: 0, existingProducts: 0, needsReview: 0 } };
+      if (cleanLines.length === 0) return { items: [], summary: { total: 0, newProducts: 0, existingProducts: 0, needsReview: 0 }, documentMetadata: extractDocumentMetadata(sourceDocumentText, file) };
       parsedProducts = parseInvoiceLines(cleanLines);
     }
   }
