@@ -46,7 +46,7 @@ function normalizeHeaderKey(header: string): string {
   if (['lowstockthreshold', 'lowstock', 'reorderlevel', 'reorderpoint', 'minimumstock'].includes(clean)) return 'lowStockThreshold';
 
   // Preserve PTR, PTS and net rate as separate supplier fields.
-  if (clean === 'ptr') return 'ptr';
+  if (clean === 'ptr') return 'purchasePrice';
   if (clean === 'pts') return 'pts';
   if (clean === 'netrate') return 'netRate';
 
