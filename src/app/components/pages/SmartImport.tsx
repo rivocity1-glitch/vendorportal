@@ -580,9 +580,16 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
   };
 
   const handleImportSelected = async () => {
-    if (duplicateImport && !duplicateAcknowledged) return;
+    if (isLoading) return;
+    if (duplicateImport && !duplicateAcknowledged) {
+      setError("This file was imported before. Choose Review quantities in the duplicate-file dialog before processing it.");
+      return;
+    }
     const selectedItems = items.filter(item => item.selected && item.status !== "Needs Review");
-    if (selectedItems.length === 0) return;
+    if (selectedItems.length === 0) {
+      setError("Select at least one importable product. Products marked Needs Review cannot be processed until their required details are corrected.");
+      return;
+    }
 
     setIsLoading(true);
     setError(null);
@@ -1038,16 +1045,18 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
               <button
                 type="button"
                 onClick={handleImportSelected}
-                disabled={
-                  items.filter(i => i.selected).length === 0 &&
-                  items.filter(i => i.status === "Needs Review").length === 0
-                }
+                disabled={isLoading || items.filter(i => i.selected && i.status !== "Needs Review").length === 0 || Boolean(duplicateImport && !duplicateAcknowledged)}
+                aria-disabled={isLoading || items.filter(i => i.selected && i.status !== "Needs Review").length === 0 || Boolean(duplicateImport && !duplicateAcknowledged)}
+                title={duplicateImport && !duplicateAcknowledged
+                  ? "Choose Review quantities in the duplicate-file dialog first"
+                  : items.filter(i => i.selected && i.status !== "Needs Review").length === 0
+                    ? "Select at least one importable product"
+                    : "Import selected products into the Universal Catalogue and your vendor listing"}
                 className="min-h-9 px-4 py-2 rounded-lg bg-[#10B981] hover:bg-[#059669] text-white text-sm font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <Save className="w-4 h-4" />
-                Process Import (
-                {items.filter(i => i.selected).length} import · {items.filter(i => i.status === "Needs Review").length} review
-                )
+                {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                {isLoading ? "Processing..." : "Process Import"}
+                ({items.filter(i => i.selected && i.status !== "Needs Review").length} import · {items.filter(i => i.status === "Needs Review").length} review)
               </button>
 
             </div>
