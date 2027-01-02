@@ -92,12 +92,15 @@ export function parseInvoiceLines(lines: string[]): ParsedProduct[] {
           ? parseFloat(String(normalized.mrp)) : null;
         const gstPercent = normalized.gst !== null && normalized.gst !== undefined && String(normalized.gst).trim() !== ''
           ? parseFloat(String(normalized.gst).replace(/%/g, '').trim()) : null;
+        const invoiceAmount = normalized.amount !== null && normalized.amount !== undefined && String(normalized.amount).trim() !== ''
+          ? parseFloat(String(normalized.amount).replace(/,/g, '').trim()) : null;
 
         const parsedProduct: ParsedProduct = {
           name: rawProductName,
           quantity: isNaN(quantity as number) ? null : quantity,
           mrp: isNaN(mrp as number) ? null : mrp,
           costPrice: isNaN(costPrice as number) ? null : costPrice,
+          invoiceAmount: isNaN(invoiceAmount as number) ? null : invoiceAmount,
           expiry: normalized.expiry || null,
           batch: normalized.batch || null,
           rawText: originalLine,

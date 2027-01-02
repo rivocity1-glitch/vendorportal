@@ -4,6 +4,7 @@ export interface ParsedProduct {
   mrp: number | null;
   costPrice: number | null;
   sellingPrice?: number | null;
+  invoiceAmount?: number | null;
   expiry: string | null;
   batch: string | null;
   manufacturer: string | null;

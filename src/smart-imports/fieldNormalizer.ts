@@ -124,6 +124,7 @@ export function normalizeFields(columns: string[]): Record<string, any> {
   if (columns.length > 17 && columns[17]) normalized.sku = columns[17];
   if (columns.length > 18 && columns[18]) normalized.manufacturer = columns[18];
   if (columns.length > 19 && columns[19]) normalized.brand = columns[19];
+  if (columns.length > 20 && columns[20]) normalized.amount = columns[20];
   return normalized;
 }
 
