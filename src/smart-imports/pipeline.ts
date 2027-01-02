@@ -101,7 +101,7 @@ function extractDocumentMetadata(text: string, file: File): ImportDocumentMetada
       && line.length <= 100
       && !/tax invoice|original for|duplicate for|triplicate|gstin|phone|email|state|place of supply|invoice|bill to|ship to|date|address/i.test(line);
   };
-  const billToIndex = lines.findIndex(line => /\\bbill\\s*to\\b/i.test(line));
+  const billToIndex = lines.findIndex(line => /\bbill\s*to\b/i.test(line));
   const headerLines = lines.slice(0, billToIndex >= 0 ? billToIndex : Math.min(lines.length, 18));
   const supplierName = headerLines.find(isCompanyHeading) || supplierCandidates.find(isCompanyHeading) || '';
   const parsedDate = dateMatch?.[1] || '';
