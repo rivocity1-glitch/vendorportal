@@ -255,15 +255,8 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         const updated = { ...item, [field]: value };
         if (String(field) === "category") updated.categoryUnassigned = false;
         const isSellingPriceField = String(field) === "sellingPrice";
-        if (
-          isSellingPriceField &&
-          updated.status === "Needs Review" &&
-          updated.name?.trim() &&
-          Number(updated.sellingPrice) > 0 &&
-          updated.productMatch?.matchType === "Exact"
-        ) {
-          updated.status = "Match Found";
-        }
+        // Missing selling rate never blocks importing a named product.
+        // Keep the catalogue match status stable while the vendor fills pricing.
 
         return updated;
       })
@@ -842,10 +835,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
           i => i.status === "Match Found"
         ).length,
 
-      needsReview:
-        items.filter(
-          i => i.status === "Needs Review"
-        ).length
+      needsReview: 0
     }),
     [items]
   );
@@ -1038,15 +1028,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
               </div>
             </div>
 
-            <div className="p-4 bg-card border border-border rounded-xl shadow-sm">
-              <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider text-[#991B1B]">
-                Needs Review
-              </div>
 
-              <div className="text-2xl font-bold text-[#991B1B] mt-1">
-                {liveSummary.needsReview}
-              </div>
-            </div>
 
           </div>
 
@@ -1304,15 +1286,17 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                           const cost = Number(item.purchaseRate ?? item.costPrice ?? item.ptr);
                           const regular = Number(item.sellingPrice);
                           const discounted = Number(item.discountedPrice);
-                          const effective = Number.isFinite(discounted) && discounted > 0 ? discounted : regular;
-                          if (!Number.isFinite(cost) || cost <= 0 || !Number.isFinite(effective) || effective <= 0) return <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">Add purchase cost and selling rate</div>;
+                          const mrp = Number(item.mrp);
+                          const effective = Number.isFinite(discounted) && discounted > 0 ? discounted : Number.isFinite(regular) && regular > 0 ? regular : mrp;
+                          if (!Number.isFinite(cost) || cost <= 0 || !Number.isFinite(effective) || effective <= 0) return <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">Add PTR and MRP to estimate profit / loss</div>;
                           const profit = effective - cost;
                           const margin = (profit / effective) * 100;
+                          const estimateBasis = discounted > 0 ? "Discounted rate" : regular > 0 ? "Selling rate" : "MRP estimate";
                           const tone = profit < 0 ? "red" : margin >= 20 ? "green" : "yellow";
                           const style = tone === "red" ? "border-red-500/40 bg-red-500/10 text-red-600" : tone === "green" ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600" : "border-amber-500/40 bg-amber-500/10 text-amber-600";
                           return <div className={`rounded-lg border px-3 py-2 ${style}`}>
                             <div className="text-xs font-semibold">{profit < 0 ? "Loss" : profit === 0 ? "Break-even" : "Profit"}: ₹{Math.abs(profit).toFixed(2)}</div>
-                            <div className="text-[11px] opacity-80">{margin.toFixed(1)}% margin · {tone === "red" ? "Below cost" : tone === "green" ? "High margin" : "Medium / low margin"}</div>
+                            <div className="text-[11px] opacity-80">{margin.toFixed(1)}% margin · {estimateBasis} · {tone === "red" ? "Below cost" : tone === "green" ? "High margin" : "Medium / low margin"}</div>
                           </div>;
                         })()}
                       </td>
