@@ -1,7 +1,7 @@
 import React, { useState, useRef, useMemo, useEffect } from "react";
 import { ArrowLeft, Upload, Loader2, Save, Plus, Minus, Columns3 } from "lucide-react";
 import { runImportPipeline } from "../../../smart-imports/pipeline";
-import { ReviewItem, ImportSummary } from "../../../smart-imports/types";
+import { ReviewItem, ImportSummary, ImportDocumentMetadata } from "../../../smart-imports/types";
 import { supabase } from "../../../lib/supabase";
 
 interface SmartImportProps {
@@ -24,7 +24,7 @@ const IMPORT_COLUMNS = [
   { key: "barcode", label: "Barcode", type: "text" }, { key: "sku", label: "SKU", type: "text" },
   { key: "weight", label: "Weight", type: "text" }, { key: "subcategory", label: "Subcategory", type: "text" },
   { key: "purchaseRate", label: "Purchase Rate (PTR)", type: "number" }, { key: "pts", label: "PTS", type: "number" },
-  { key: "sellingPrice", label: "Selling Rate", type: "number" }, { key: "mrp", label: "MRP", type: "number" }
+  { key: "sellingPrice", label: "Selling Price (Price/Unit)", type: "number" }, { key: "mrp", label: "MRP", type: "number" }
 ] as const;
 const DEFAULT_IMPORT_COLUMNS = ["packSize", "variant", "purchaseRate", "sellingPrice", "mrp"];
 
@@ -65,6 +65,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
   const [error, setError] = useState<string | null>(null);
   const [items, setItems] = useState<ReviewItem[]>([]);
   const [summary, setSummary] = useState<ImportSummary | null>(null);
+  const [documentMetadata, setDocumentMetadata] = useState<ImportDocumentMetadata>({ documentType: "Invoice", documentNumber: "", documentDate: "", supplierName: "" });
   const [categories, setCategories] = useState<DatabaseCategory[]>([]);
   const [visibleColumns, setVisibleColumns] = useState<string[]>(DEFAULT_IMPORT_COLUMNS);
   const [showColumnPicker, setShowColumnPicker] = useState(false);
@@ -174,6 +175,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
       setDuplicateImport(priorImport ? { fileName: priorImport.file_name, importedAt: priorImport.imported_at } : null);
       setItems(result.items);
       setSummary(result.summary);
+      setDocumentMetadata(result.documentMetadata);
     } catch (err: any) {
       setError(
         err?.message ||
@@ -764,6 +766,10 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
           vendor_id: vendor.id,
           file_name: sourceFile.name,
           file_sha256: sourceFile.sha256,
+          document_type: documentMetadata.documentType || null,
+          document_number: documentMetadata.documentNumber.trim() || null,
+          document_date: documentMetadata.documentDate.trim() || null,
+          supplier_name: documentMetadata.supplierName.trim() || null,
           duplicate_of_existing: Boolean(duplicateImport),
           duplicate_action: duplicateImport ? "reimport_confirmed" : "initial_import"
         });
@@ -943,6 +949,30 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
 
       {!isLoading && items.length > 0 && (
         <div className="space-y-6 w-full">
+
+
+          <section className="rounded-xl border border-border bg-card p-4 space-y-3">
+            <div>
+              <h3 className="text-sm font-semibold text-foreground">Source document details</h3>
+              <p className="text-xs text-muted-foreground">Review the document identity detected from the invoice. Correct any field before importing.</p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+              <label className="text-xs font-medium text-muted-foreground">Document type
+                <select value={documentMetadata.documentType} onChange={e => setDocumentMetadata(current => ({ ...current, documentType: e.target.value }))} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+                  {['Tax Invoice','Invoice','Purchase Bill','Delivery Challan','Credit Note','Debit Note','Receipt','CSV Purchase Record','Excel Purchase Record','Other Document'].map(value => <option key={value} value={value}>{value}</option>)}
+                </select>
+              </label>
+              <label className="text-xs font-medium text-muted-foreground">Bill / document number
+                <input value={documentMetadata.documentNumber} onChange={e => setDocumentMetadata(current => ({ ...current, documentNumber: e.target.value }))} placeholder="Enter bill or challan number" className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground" />
+              </label>
+              <label className="text-xs font-medium text-muted-foreground">Document date
+                <input value={documentMetadata.documentDate} onChange={e => setDocumentMetadata(current => ({ ...current, documentDate: e.target.value }))} placeholder="YYYY-MM-DD" className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground" />
+              </label>
+              <label className="text-xs font-medium text-muted-foreground">Wholesaler / distributor
+                <input value={documentMetadata.supplierName} onChange={e => setDocumentMetadata(current => ({ ...current, supplierName: e.target.value }))} placeholder="Supplier business name" className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground" />
+              </label>
+            </div>
+          </section>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
 

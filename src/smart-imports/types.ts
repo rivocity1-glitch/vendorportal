@@ -90,7 +90,15 @@ export interface ImportSummary {
   needsReview: number;
 }
 
+export interface ImportDocumentMetadata {
+  documentType: string;
+  documentNumber: string;
+  documentDate: string;
+  supplierName: string;
+}
+
 export interface PipelineResult {
   items: ReviewItem[];
   summary: ImportSummary;
+  documentMetadata: ImportDocumentMetadata;
 }

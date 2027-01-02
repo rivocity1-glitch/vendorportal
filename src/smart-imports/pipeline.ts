@@ -6,7 +6,7 @@ import { parseInvoiceLines } from './parser';
 import { parseCsvFile } from './csvImporter';
 import { parseXlsxFile } from './xlsxImporter';
 import { matchCategory } from './categoryMatcher';
-import { PipelineResult, ReviewItem, ImportSummary, ParsedProduct } from './types';
+import { PipelineResult, ReviewItem, ImportSummary, ParsedProduct, ImportDocumentMetadata } from './types';
 import { IMPORT_STATUS, DEFAULT_IMPORT_VALUES } from './constants';
 import { invoiceTemplates } from './invoiceTemplates';
 import { supabase } from '../lib/supabase';
@@ -73,10 +73,42 @@ function resolveCategoryId(product: ParsedProduct, categories: { id: string; nam
   return fallback?.id ?? null;
 }
 
+
+function extractDocumentMetadata(text: string, file: File): ImportDocumentMetadata {
+  const lines = text.split(/\r?\n/).map(line => line.replace(/^\s*\[-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?\]\s*/, '').trim()).filter(Boolean);
+  const flat = lines.join(' ');
+  const documentType = /delivery\s*challan|challan/i.test(flat) ? 'Delivery Challan'
+    : /credit\s*note/i.test(flat) ? 'Credit Note'
+    : /debit\s*note/i.test(flat) ? 'Debit Note'
+    : /tax\s*invoice/i.test(flat) ? 'Tax Invoice'
+    : /invoice/i.test(flat) ? 'Invoice'
+    : /purchase\s*bill/i.test(flat) ? 'Purchase Bill'
+    : /receipt/i.test(flat) ? 'Receipt'
+    : /\.csv$/i.test(file.name) ? 'CSV Purchase Record'
+    : /\.xlsx$/i.test(file.name) ? 'Excel Purchase Record' : 'Other Document';
+  const numberMatch = flat.match(/(?:invoice|bill|challan|voucher)\s*(?:no\.?|number|#)\s*[:#-]?\s*([A-Z0-9][A-Z0-9\/-]{1,30})/i);
+  const dateMatch = flat.match(/(?:invoice|bill|challan|document)?\s*date\s*[:#-]?\s*(\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}|\d{4}[\/-]\d{1,2}[\/-]\d{1,2})/i)
+    || flat.match(/\bdate\s*[:#-]?\s*(\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4})/i);
+  const gstIndex = lines.findIndex(line => /\bGSTIN\b/i.test(line));
+  const supplierCandidates = (gstIndex >= 0 ? lines.slice(Math.max(0, gstIndex - 5), gstIndex + 1).reverse() : lines.slice(0, 12))
+    .filter(line => /[A-Za-z]{3}/.test(line))
+    .filter(line => !/tax invoice|original for|duplicate for|triplicate|gstin|phone|email|state|place of supply|invoice no|bill no|date:/i.test(line));
+  const supplierName = supplierCandidates.find(line => {
+    const letters = line.match(/[A-Za-z]/g) || [];
+    const upper = line.match(/[A-Z]/g) || [];
+    return letters.length >= 5 && upper.length / letters.length > 0.65 && line.length <= 90;
+  }) || '';
+  const parsedDate = dateMatch?.[1] || '';
+  const dmy = parsedDate.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})$/);
+  const documentDate = dmy ? `${dmy[3].length === 2 ? `20${dmy[3]}` : dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}` : parsedDate;
+  return { documentType, documentNumber: numberMatch?.[1] || '', documentDate, supplierName: supplierName.replace(/\s+/g, ' ').trim() };
+}
+
 export async function runImportPipeline(file: File): Promise<PipelineResult> {
   if (!file) throw new Error('Pipeline execution aborted: No file payload provided.');
 
   let parsedProducts: ParsedProduct[] = [];
+  let sourceDocumentText = '';
 
   if (isCsvFile(file)) {
     console.log('CSV detected: Routing directly to CSV Importer without OCR or PDF processing...');
@@ -120,6 +152,7 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
       }
     }
 
+    sourceDocumentText = fullText;
     const reconstructedRows: StructuredRow[] = reconstructInvoiceTable(fullText);
     // Native PDF extraction is coordinate-tagged. If its table cannot be
     // reconstructed, do not pass hundreds of layout fragments (coordinates,
@@ -129,12 +162,12 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
       throw new Error('Could not identify the invoice item table. No products were imported. Please upload a clearer PDF or an image of the invoice.');
     }
     if (reconstructedRows.length > 0) {
-      const normalizedRows = ['productName | hsn | quantity | unit | purchasePrice | mrp | batch | expiry | manufacturingDate | gst | ptr | pts | netRate | cgst | sgst | igst | barcode | sku | manufacturer | brand'];
+      const normalizedRows = ['productName | hsn | quantity | unit | sellingPrice | mrp | batch | expiry | manufacturingDate | gst | ptr | pts | netRate | cgst | sgst | igst | barcode | sku | manufacturer | brand'];
       for (const rowObj of reconstructedRows) {
         const normObj = normalizeInvoiceRow(rowObj);
         normalizedRows.push([
           normObj.productName, normObj.hsn, normObj.quantity, normObj.unit,
-          normObj.purchasePrice, normObj.mrp, normObj.batch, normObj.expiry,
+          normObj.sellingPrice ?? normObj.purchasePrice, normObj.mrp, normObj.batch, normObj.expiry,
           normObj.manufacturingDate || normObj.mfgDate, normObj.gst,
           normObj.ptr, normObj.pts, normObj.netRate, normObj.cgst,
           normObj.sgst, normObj.igst, normObj.barcode, normObj.sku,
@@ -399,5 +432,5 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
     needsReview: needsReviewCount
   };
 
-  return { items: reviewItems, summary };
+  return { items: reviewItems, summary, documentMetadata: extractDocumentMetadata(sourceDocumentText, file) };
 }
