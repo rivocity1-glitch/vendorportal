@@ -42,7 +42,7 @@ const CATEGORY_KEYWORDS: Record<string, string[]> = {
   'Indian Sweets': ['ladoo', 'barfi', 'sweet', 'halwa', 'pedha', 'gulab jamun', 'rasgulla', 'kaju katli'],
   'Instant Noodles & Pasta': ['pasta', 'noodles', 'noodle', 'vermicelli', 'maggi', 'chowmein', 'chow mein', 'hakka noodle', 'hakka noodles', 'hakka', 'hak ka noodle', 'hak ka noodles', 'ndl'],
   'Breakfast & Cereals': ['oats', 'cornflakes', 'muesli', 'cereal', 'granola'],
-  'Ready-to-Cook Staples': ['ready to cook', 'ready to eat', 'breakfast mix', 'instant mix', 'instant soup', 'tomato soup', 'manchow soup', 'hot and sour soup', 'masala oats', 'paneer chilli', 'chilli paneer'],
+  'Ready-to-Cook Staples': ['ready to cook', 'ready to eat', 'breakfast mix', 'instant mix', 'instant soup', 'soup', 'tomato soup', 'manchow soup', 'munchow soup', 'manchow', 'munchow', 'hot and sour soup', 'masala oats', 'paneer chilli', 'chilli paneer'],
   'Milk & Milk Drinks': ['milk', 'taaza', 'toned milk', 'full cream', 'skimmed milk', 'flavoured milk'],
   'Curd & Yogurt': ['curd', 'dahi', 'yogurt', 'lassi', 'buttermilk'],
   'Paneer & Tofu': ['paneer', 'tofu'],
@@ -93,7 +93,7 @@ const CATEGORY_KEYWORDS: Record<string, string[]> = {
 
 function normalizeText(text: string): string {
   if (!text) return '';
-  return text.toLowerCase().replace(/[^\\w\\s]/g, ' ').replace(/\\s+/g, ' ').trim();
+  return text.toLowerCase().replace(/[^\w\s]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 function levenshteinDistance(s1: string, s2: string): number {
