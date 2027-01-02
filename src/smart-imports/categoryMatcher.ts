@@ -42,7 +42,7 @@ const CATEGORY_KEYWORDS: Record<string, string[]> = {
   'Indian Sweets': ['ladoo', 'barfi', 'sweet', 'halwa', 'pedha', 'gulab jamun', 'rasgulla', 'kaju katli'],
   'Instant Noodles & Pasta': ['pasta', 'noodles', 'noodle', 'vermicelli', 'maggi', 'chowmein', 'chow mein', 'hakka noodle', 'hakka noodles', 'hakka', 'hak ka noodle', 'hak ka noodles', 'ndl'],
   'Breakfast & Cereals': ['oats', 'cornflakes', 'muesli', 'cereal', 'granola'],
-  'Ready-to-Cook Staples': ['ready to cook', 'ready to eat', 'breakfast mix', 'instant mix', 'masala oats', 'paneer chilli', 'chilli paneer'],
+  'Ready-to-Cook Staples': ['ready to cook', 'ready to eat', 'breakfast mix', 'instant mix', 'instant soup', 'tomato soup', 'manchow soup', 'hot and sour soup', 'masala oats', 'paneer chilli', 'chilli paneer'],
   'Milk & Milk Drinks': ['milk', 'taaza', 'toned milk', 'full cream', 'skimmed milk', 'flavoured milk'],
   'Curd & Yogurt': ['curd', 'dahi', 'yogurt', 'lassi', 'buttermilk'],
   'Paneer & Tofu': ['paneer', 'tofu'],
@@ -56,7 +56,7 @@ const CATEGORY_KEYWORDS: Record<string, string[]> = {
   'Soft Drinks & Soda': ['soft drink', 'cold drink', 'cola', 'soda', 'carbonated', 'diet coke', 'pepsi', 'coca cola'],
   'Fruit Juices & Drinks': ['juice', 'fruit drink', 'pineapple drink', 'pineapple juice', 'mango drink', 'fruit nectar', 'nectar'],
   'Packaged Water': ['packaged water', 'mineral water', 'drinking water'],
-  'Tea & Coffee': ['tea', 'tea powder', 'elaichi tea', 'cardamom tea', 'coffee', 'instant coffee', 'green tea'],
+  'Tea & Coffee': ['tea', 'tea powder', 'elaichi tea', 'elaichi', 'cardamom tea', 'coffee', 'instant coffee', 'green tea'],
 
   'Books & Educational Material': ['book', 'textbook', 'novel', 'workbook', 'primer', 'ankalipi'],
   'Stationery': ['paper', 'pen', 'marker', 'notebook', 'folder', 'stapler', 'ink', 'pencil', 'eraser', 'register', 'diary', 'calculator', 'envelope', 'ruler', 'sharpener', 'compass box', 'stamp pad', 'answer sheet'],
