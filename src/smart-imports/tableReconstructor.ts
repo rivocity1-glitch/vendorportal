@@ -1,142 +1,75 @@
-/** Reconstruct invoice line items from coordinate-tagged native PDF text. */
+/** Reconstruct supplier invoice items from native PDF.js coordinate-tagged text. */
 interface TextToken { text: string; x: number; y: number; }
 export interface StructuredRow {
   Product?: string; HSN?: string; Qty?: string; Unit?: string;
-  Rate?: string; Amount?: string; MRP?: string;
-  [key: string]: string | undefined;
+  Rate?: string; Amount?: string; GST?: string; MRP?: string;
 }
-type ColumnKind = 'product' | 'hsn' | 'qty' | 'unit' | 'rate' | 'amount' | 'gst' | 'mrp';
-interface HeaderColumn { x: number; kind: ColumnKind; }
-interface TextRow { y: number; tokens: TextToken[]; }
-
-const NUMBER = /^₹?\s*-?\d[\d,]*(?:\.\d+)?$/;
-const CURRENCY_ONLY = /^(?:₹|rs\.?|inr)$/i;
-const FOOTER = /\b(sub\s*total|grand\s*total|net\s*total|total\s*amount|amount\s*payable|balance\s*due|round\s*off|taxable\s*value|total\s*tax|cgst|sgst|igst|cess|bank\s*details|terms\s*(?:and|&)\s*conditions|authori[sz]ed\s*signatory|thank\s*you)\b/i;
-const METADATA = /\b(invoice\s*(?:no|number|date)|bill\s*(?:no|number|date)|gstin|pan\s*no|phone|mobile|email|ship\s*to|bill\s*to|state\s*code|customer\s*name)\b/i;
-
-function parseTokens(rawText: string): { tokens: TextToken[]; hasCoordinates: boolean } {
+function parseTokens(rawText: string): TextToken[] {
   const tokens: TextToken[] = [];
-  let hasCoordinates = false;
-  rawText.split(/\r?\n/).forEach((line, index) => {
-    const value = line.trim();
-    if (!value) return;
-    const match = value.match(/^\[(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)\]\s*(.*)$/);
-    if (match) {
-      hasCoordinates = true;
-      if (match[3].trim()) tokens.push({ x: Number(match[1]), y: Number(match[2]), text: match[3].trim() });
-    } else {
-      tokens.push({ x: 0, y: index * 16, text: value });
-    }
-  });
-  return { tokens, hasCoordinates };
-}
-
-function clusterRows(tokens: TextToken[], tolerance: number): TextRow[] {
-  const sorted = [...tokens].sort((a, b) => a.y - b.y || a.x - b.x);
-  const rows: TextRow[] = [];
-  for (const token of sorted) {
-    let row = rows.find(candidate => Math.abs(candidate.y - token.y) <= tolerance);
-    if (!row) { row = { y: token.y, tokens: [] }; rows.push(row); }
-    row.tokens.push(token);
+  for (const line of rawText.split(/\r?\n/)) {
+    const match = line.trim().match(/^\[(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)\]\s*(.*)$/);
+    if (match?.[3]?.trim()) tokens.push({ x: Number(match[1]), y: Number(match[2]), text: match[3].trim() });
   }
-  return rows.sort((a, b) => a.y - b.y).map(row => ({
-    ...row, tokens: row.tokens.sort((a, b) => a.x - b.x)
-  }));
+  return tokens;
 }
-
-function headerKind(text: string): ColumnKind | null {
-  const value = text.toLowerCase().replace(/[^a-z0-9]/g, '');
-  if (/^(item|items|itemname|product|productname|description|particulars|itemdescription)$/.test(value)) return 'product';
-  if (/^(hsn|hsncode|sac|saccode|hsnsac)$/.test(value)) return 'hsn';
-  if (/^(qty|quantity|qnty|nos|units)$/.test(value)) return 'qty';
-  if (/^(uom|unit|pack)$/.test(value)) return 'unit';
-  if (/^(rate|price|unitprice|priceunit|priceperunit|purchaseprice)$/.test(value)) return 'rate';
-  if (/^(amount|amounts|amountrs|value|netamount|totalamount)$/.test(value)) return 'amount';
-  if (/^(gst|gstrs|tax|taxamount)$/.test(value)) return 'gst';
-  if (/^(mrp|maximumretailprice)$/.test(value)) return 'mrp';
-  return null;
+function numericValue(tokens: TextToken[]): string {
+  const values = tokens.map(t => t.text.replace(/^₹|^rs\.?/i, '').trim())
+    .filter(value => /^-?\d[\d,]*(?:\.\d+)?$/.test(value));
+  return values[values.length - 1] || '';
 }
+function buildItemRow(tokens: TextToken[]): StructuredRow | null {
+  const productTokens = tokens.filter(t => t.x >= 40 && t.x < 135).sort((a, b) => a.y - b.y || a.x - b.x);
+  const productText = productTokens.map(t => t.text).join(' ').replace(/\s+/g, ' ').trim();
+  if (!productText || /^(?:total|subtotal|grand total)$/i.test(productText)) return null;
 
-function isHeaderRow(row: TextRow): boolean {
-  const kinds = new Set(row.tokens.map(token => headerKind(token.text)).filter(Boolean));
-  return kinds.has('product') && kinds.has('qty') && (kinds.has('rate') || kinds.has('amount'));
-}
+  const hsnTokens = tokens.filter(t => t.x >= 135 && t.x < 190);
+  const qtyTokens = tokens.filter(t => t.x >= 190 && t.x < 245);
+  const unitTokens = tokens.filter(t => t.x >= 245 && t.x < 270);
+  const rateTokens = tokens.filter(t => t.x >= 270 && t.x < 315);
+  const gstTokens = tokens.filter(t => t.x >= 315 && t.x < 350);
+  const amountTokens = tokens.filter(t => t.x >= 350);
 
-function buildHeaderColumns(row: TextRow): HeaderColumn[] {
-  return row.tokens.map(token => ({ x: token.x, kind: headerKind(token.text) }))
-    .filter((column): column is HeaderColumn => column.kind !== null)
-    .sort((a, b) => a.x - b.x);
-}
+  const hsn = hsnTokens.map(t => t.text).find(v => /^\d{4,8}$/.test(v))
+    || productText.match(/\bHSN\s*(\d{4,8})\b/i)?.[1] || '';
+  const qty = numericValue(qtyTokens);
+  const rate = numericValue(rateTokens);
+  const amount = numericValue(amountTokens);
+  const gst = gstTokens.map(t => t.text).join(' ').match(/(\d+(?:\.\d+)?)\s*%/)?.[1] || '';
+  const unit = unitTokens.map(t => t.text).join(' ').trim();
+  const mrp = productText.match(/\bMRP\s*\(?\s*(\d+(?:\.\d{1,2})?)\s*\)?/i)?.[1] || '';
 
-function nearestColumn(x: number, columns: HeaderColumn[]): ColumnKind {
-  let nearest = columns[0], distance = Math.abs(x - columns[0].x);
-  for (const column of columns.slice(1)) {
-    const next = Math.abs(x - column.x);
-    if (next < distance) { nearest = column; distance = next; }
-  }
-  return nearest.kind;
-}
-
-function cleanCell(tokens: string[]): string {
-  return tokens.join(' ').replace(/\s+/g, ' ').replace(/\s+([,.;:])/g, '$1').trim();
-}
-
-function isNoiseProductName(value: string): boolean {
-  const text = value.trim().replace(/^\d+[.)\s-]+/, '').trim();
-  if (!text || CURRENCY_ONLY.test(text) || NUMBER.test(text)) return true;
-  if (/^(?:rs\.?\s*)?\d[\d,]*(?:\.\d+)?\s*(?:only)?$/i.test(text)) return true;
-  if (/^(total|subtotal|grand total|net amount|amount payable)$/i.test(text)) return true;
-  return METADATA.test(text) || FOOTER.test(text);
-}
-
-function structuredFromCells(cells: Map<ColumnKind, string[]>): StructuredRow | null {
-  const product = cleanCell(cells.get('product') || []).replace(/^\d+[.)\s-]+/, '').trim();
-  if (isNoiseProductName(product)) return null;
-  const row: StructuredRow = { Product: product };
-  const assign = (kind: ColumnKind, key: keyof StructuredRow) => {
-    const value = cleanCell(cells.get(kind) || []);
-    if (value) row[key] = value;
+  if (!qty || !/^\d/.test(qty)) return null;
+  return {
+    Product: productText,
+    HSN: hsn,
+    Qty: qty,
+    Unit: unit === '-' ? '' : unit,
+    Rate: rate,
+    Amount: amount,
+    GST: gst,
+    MRP: mrp
   };
-  assign('hsn', 'HSN'); assign('qty', 'Qty'); assign('unit', 'Unit');
-  assign('rate', 'Rate'); assign('amount', 'Amount'); assign('mrp', 'MRP');
-  return row.Qty || row.Rate || row.Amount || row.HSN || row.MRP ? row : null;
 }
-
-function parseCoordinateTable(rows: TextRow[]): StructuredRow[] {
-  const headerIndex = rows.findIndex(isHeaderRow);
-  if (headerIndex < 0) return [];
-  const columns = buildHeaderColumns(rows[headerIndex]);
-  if (!columns.some(column => column.kind === 'product')) return [];
-
-  const result: StructuredRow[] = [];
-  for (const row of rows.slice(headerIndex + 1)) {
-    const lineText = row.tokens.map(token => token.text).join(' ').trim();
-    if (!lineText) continue;
-    if (/^total\b/i.test(lineText) || FOOTER.test(lineText)) continue;
-    if (METADATA.test(lineText) || isHeaderRow(row)) continue;
-
-    const cells = new Map<ColumnKind, string[]>();
-    for (const token of row.tokens) {
-      if (CURRENCY_ONLY.test(token.text)) continue;
-      const kind = nearestColumn(token.x, columns);
-      cells.set(kind, [...(cells.get(kind) || []), token.text]);
-    }
-
-    const structured = structuredFromCells(cells);
-    if (structured) { result.push(structured); continue; }
-
-    // Product descriptions can wrap onto the next visual line on the same page.
-    const continuation = cleanCell(cells.get('product') || []);
-    if (result.length && continuation && !isNoiseProductName(continuation) && !NUMBER.test(continuation)) {
-      result[result.length - 1].Product = `${result[result.length - 1].Product} ${continuation}`.trim();
-    }
-  }
-  return result;
-}
-
 export function reconstructInvoiceTable(fullText: string): StructuredRow[] {
   if (!fullText?.trim()) return [];
-  const parsed = parseTokens(fullText);
-  if (!parsed.tokens.length || !parsed.hasCoordinates) return [];
-  return parseCoordinateTable(clusterRows(parsed.tokens, 4.5));
+  const tokens = parseTokens(fullText);
+  if (!tokens.length) return [];
+
+  // The invoice's item serial numbers are in the first column at x≈28.5.
+  // HSNs and quantities are in later columns, so they cannot become anchors.
+  const anchors = tokens.filter(t => t.x < 40 && /^\d{1,2}$/.test(t.text)).sort((a, b) => a.y - b.y);
+  const unique = anchors.filter((a, i) => i === 0 || Math.abs(a.y - anchors[i - 1].y) > 5);
+  const result: StructuredRow[] = [];
+
+  for (let i = 0; i < unique.length; i++) {
+    const anchor = unique[i];
+    const previous = unique[i - 1];
+    const next = unique[i + 1];
+    const top = previous ? (previous.y + anchor.y) / 2 : anchor.y - 9;
+    const bottom = next ? (anchor.y + next.y) / 2 : anchor.y + 17;
+    const rowTokens = tokens.filter(t => t.y >= top && t.y < bottom && t.x >= 40);
+    const item = buildItemRow(rowTokens);
+    if (item) result.push(item);
+  }
+  return result;
 }
