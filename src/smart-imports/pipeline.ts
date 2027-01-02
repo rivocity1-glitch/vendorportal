@@ -360,7 +360,7 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
     if (!product.name || (!isTabularFile(file) && !hasUsablePrice)) {
       status = IMPORT_STATUS.NEEDS_REVIEW;
       needsReviewCount++;
-    } else if (productMatch.decision === 'new') {
+    } else if (productMatch.decision === 'new' || isTabularFile(file)) {
       status = IMPORT_STATUS.NEW;
       newProductsCount++;
     } else if (productMatch.decision === 'match' && hasVerifiedCatalogueMatch) {
