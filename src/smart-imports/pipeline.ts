@@ -143,7 +143,7 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
           normObj.manufacturingDate || normObj.mfgDate, normObj.gst,
           normObj.ptr, normObj.pts, normObj.netRate, normObj.cgst,
           normObj.sgst, normObj.igst, normObj.barcode, normObj.sku,
-          normObj.manufacturer, normObj.brand
+          normObj.manufacturer, normObj.brand, normObj.amount
         ].map(value => value ?? '').join(' | '));
       }
       parsedProducts = parseInvoiceLines(normalizedRows);
@@ -337,6 +337,7 @@ export async function runImportPipeline(file: File): Promise<PipelineResult> {
       unit: product.unit ?? null,
       packSize: product.packSize ?? null,
       costPrice: product.costPrice ?? null,
+      invoiceAmount: product.invoiceAmount ?? null,
       mrp: product.mrp ?? null,
       manufacturer: product.manufacturer ?? null,
       brand: product.brand ?? null,
