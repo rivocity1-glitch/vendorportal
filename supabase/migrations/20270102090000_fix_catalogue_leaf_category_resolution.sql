@@ -35,6 +35,7 @@ BEGIN
   END IF;
 
   v_leaf := CASE
+    WHEN v_name ~ '(kela patta tray)' THEN 'Kitchen Tools & Utensils'
     -- Specific personal-care subcategories first.
     WHEN v_name ~ '(shampoo|conditioner|hair oil|hair serum|hair styling|hair wax)' THEN 'Hair Care'
     WHEN v_name ~ '(toothpaste|tooth brush|toothbrush|mouthwash|dental floss|toothpick)' THEN 'Oral Care'
@@ -71,7 +72,7 @@ BEGIN
     WHEN v_name ~ '(noodle|pasta|vermicelli|instant soup|maggi)' THEN 'Instant Noodles & Pasta'
     WHEN v_name ~ '(mtr breakfast|breakfast mix|ready to eat|chapati)' THEN 'Ready-to-Cook Staples'
     WHEN v_name ~ '(masala|spice|turmeric|cumin|pepper|chilli powder|chili powder|haldi)' THEN 'Spices & Masalas'
-    WHEN v_name ~ '(atta|flour|maida|besan|sooji|suji|jowar|ragi)' THEN 'Atta, Flour & Sooji'
+    WHEN v_name ~ '(^|[^a-z])(atta|flour|maida|besan|sooji|suji|jowar|ragi)([^a-z]|$)' THEN 'Atta, Flour & Sooji'
     WHEN v_name ~ '(rice|poha)' THEN 'Rice & Rice Products'
     WHEN v_name ~ '(dal|pulses|lentil|rajma|chana)' THEN 'Dals, Pulses & Beans'
     WHEN v_name ~ '(salt|sugar|jaggery|sweetener)' THEN 'Salt, Sugar & Sweeteners'
