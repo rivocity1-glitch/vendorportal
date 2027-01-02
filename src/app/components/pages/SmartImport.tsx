@@ -65,7 +65,9 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
   const [error, setError] = useState<string | null>(null);
   const [items, setItems] = useState<ReviewItem[]>([]);
   const [summary, setSummary] = useState<ImportSummary | null>(null);
-  const [categories, setCategories] = useState<DatabaseCategory[]>([]);\n  const [visibleColumns, setVisibleColumns] = useState<string[]>(DEFAULT_IMPORT_COLUMNS);\n  const [showColumnPicker, setShowColumnPicker] = useState(false);
+  const [categories, setCategories] = useState<DatabaseCategory[]>([]);
+  const [visibleColumns, setVisibleColumns] = useState<string[]>(DEFAULT_IMPORT_COLUMNS);
+  const [showColumnPicker, setShowColumnPicker] = useState(false);
   const [sourceFile, setSourceFile] = useState<{ name: string; sha256: string } | null>(null);
   const [duplicateImport, setDuplicateImport] = useState<{ importedAt: string; fileName: string } | null>(null);
   const [duplicateAcknowledged, setDuplicateAcknowledged] = useState(false);
