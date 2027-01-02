@@ -16,6 +16,30 @@ function stripLeadingRowIndex(name: string): string {
   return name.replace(/^\\d+[\\.\\)\\s\\-]+(?=[A-Za-z])/, '').trim();
 }
 
+/** Extract sellable pack size from supplier descriptions without changing the source name. */
+function extractPackSize(name: string): { packSize: string | null; weight: string | null } {
+  if (!name) return { packSize: null, weight: null };
+  // Prefer an explicit number + unit token; avoid treating MRP, HSN, GST or invoice
+  // quantities as pack sizes by requiring a recognised physical/package unit.
+  const match = name.match(/\\b(\\d+(?:\\.\\d+)?)\\s*(kg|kgs|kilograms?|gm|gms?|grams?|mg|milligrams?|ltr|litres?|liters?|ml|millilitres?|milliliters?|pcs?|pieces?|tabs?|tablets?|capsules?|sachets?|packs?)\\b/i);
+  if (!match) return { packSize: null, weight: null };
+  const amount = Number(match[1]);
+  if (!Number.isFinite(amount) || amount <= 0) return { packSize: null, weight: null };
+  const rawUnit = match[2].toLowerCase();
+  const unit = /^(kg|kgs|kilogram|kilograms)$/.test(rawUnit) ? 'kg'
+    : /^(gm|g|gram|grams)$/.test(rawUnit) ? 'g'
+    : /^(mg|milligram|milligrams)$/.test(rawUnit) ? 'mg'
+    : /^(ltr|litre|litres|liter|liters)$/.test(rawUnit) ? 'L'
+    : /^(pc|pcs|piece|pieces)$/.test(rawUnit) ? 'pcs'
+    : /^(tab|tabs|tablet|tablets)$/.test(rawUnit) ? 'tablets'
+    : /^(capsule|capsules)$/.test(rawUnit) ? 'capsules'
+    : /^(sachet|sachets)$/.test(rawUnit) ? 'sachets'
+    : /^(pack|packs)$/.test(rawUnit) ? 'packs' : 'ml';
+  const normalizedAmount = Number.isInteger(amount) ? String(amount) : String(amount);
+  const packSize = `${normalizedAmount} ${unit}`;
+  return { packSize, weight: packSize };
+}
+
 /**
  * Reject text fragments that cannot be a product description.
  * Supplier PDFs often expose currency labels, totals and amount-only rows as
@@ -95,8 +119,11 @@ export function parseInvoiceLines(lines: string[]): ParsedProduct[] {
         const invoiceAmount = normalized.amount !== null && normalized.amount !== undefined && String(normalized.amount).trim() !== ''
           ? parseFloat(String(normalized.amount).replace(/,/g, '').trim()) : null;
 
+        const extractedPackSize = extractPackSize(rawProductName);
         const parsedProduct: ParsedProduct = {
           name: rawProductName,
+          packSize: extractedPackSize.packSize,
+          weight: extractedPackSize.weight,
           quantity: isNaN(quantity as number) ? null : quantity,
           mrp: isNaN(mrp as number) ? null : mrp,
           costPrice: isNaN(costPrice as number) ? null : costPrice,
@@ -133,8 +160,11 @@ export function parseInvoiceLines(lines: string[]): ParsedProduct[] {
       const cleanedName = stripLeadingRowIndex(correctedLine);
       if (headerLabels.includes(cleanedName.toLowerCase()) || isNonProductLine(cleanedName)) continue;
 
+      const extractedPackSize = extractPackSize(cleanedName);
       parsedProducts.push({
         name: cleanedName,
+        packSize: extractedPackSize.packSize,
+        weight: extractedPackSize.weight,
         quantity: null,
         mrp: null,
         costPrice: null,
