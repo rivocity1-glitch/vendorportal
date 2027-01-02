@@ -21,7 +21,7 @@ function extractPackSize(name: string): { packSize: string | null; weight: strin
   if (!name) return { packSize: null, weight: null };
   // Prefer an explicit number + unit token; avoid treating MRP, HSN, GST or invoice
   // quantities as pack sizes by requiring a recognised physical/package unit.
-  const match = name.match(/\\b(\\d+(?:\\.\\d+)?)\\s*(kg|kgs|kilograms?|gm|gms?|grams?|mg|milligrams?|ltr|litres?|liters?|ml|millilitres?|milliliters?|pcs?|pieces?|tabs?|tablets?|capsules?|sachets?|packs?)\\b/i);
+  const match = name.match(/\b(\d+(?:\.\d+)?)\s*(kg|kgs|kilograms?|gm|gms?|grams?|mg|milligrams?|ltr|litres?|liters?|ml|millilitres?|milliliters?|pcs?|pieces?|tabs?|tablets?|capsules?|sachets?|packs?)\b/i);
   if (!match) return { packSize: null, weight: null };
   const amount = Number(match[1]);
   if (!Number.isFinite(amount) || amount <= 0) return { packSize: null, weight: null };
@@ -137,7 +137,6 @@ export function parseInvoiceLines(lines: string[]): ParsedProduct[] {
           gstSlab: gstPercent !== null && !isNaN(gstPercent) ? `${gstPercent}%` : null,
           gstPercent: isNaN(gstPercent as number) ? null : gstPercent,
           hsnCode: normalized.hsn || null,
-          weight: null,
           unit: normalized.unit || null,
           confidence: 100,
           manufacturingDate: normalized.manufacturingDate || null,
@@ -178,7 +177,6 @@ export function parseInvoiceLines(lines: string[]): ParsedProduct[] {
         gstSlab: null,
         gstPercent: null,
         hsnCode: null,
-        weight: null,
         unit: null,
         confidence: 100,
         manufacturingDate: null,
