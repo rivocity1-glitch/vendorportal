@@ -1074,7 +1074,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
             >
               <div
                 style={{
-                  width: `${Math.max(980, 48 + 360 + 190 + 150 + visibleColumns.length * 152 + 140)}px`,
+                  width: `${Math.max(1170, 48 + 360 + 190 + 150 + visibleColumns.length * 152 + 190 + 140)}px`,
                   height: "1px"
                 }}
               />
@@ -1088,7 +1088,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
               <table
                 className="w-max min-w-full whitespace-nowrap border-collapse table-fixed"
                 style={{
-                  minWidth: `${48 + 360 + 190 + 150 + visibleColumns.length * 152 + 140}px`
+                  minWidth: `${48 + 360 + 190 + 150 + visibleColumns.length * 152 + 190 + 140}px`
                 }}
               >
 
