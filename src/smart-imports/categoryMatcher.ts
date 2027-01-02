@@ -86,8 +86,6 @@ const CATEGORY_KEYWORDS: Record<string, string[]> = {
   'Pooja & Festival Items': ['pooja', 'dhoop', 'agarbatti', 'diya', 'aasan', 'gopal', 'incense'],
   'Toys & Action Figures': ['toy', 'doll', 'action figure', 'lego', 'teddy', 'toy car', 'toy truck'],
   'Board & Card Games': ['board game', 'playing cards', 'chess', 'carrom'],
-  'Fitness & Exercise Equipment': ['dumbbell', 'treadmill', 'yoga mat', 'fitness equipment'],
-  'Sports Equipment': ['cricket bat', 'football', 'badminton', 'sports equipment'],
   'Pet Food & Treats': ['dog food', 'cat food', 'pet food', 'kibble', 'pedigree', 'whiskas', 'pet treats'],
   'Pet Grooming & Care': ['pet shampoo', 'pet grooming', 'pet brush'],
   'Pet Toys & Accessories': ['pet toy', 'pet leash', 'pet collar', 'pet bed']
