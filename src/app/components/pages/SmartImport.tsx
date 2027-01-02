@@ -24,9 +24,9 @@ const IMPORT_COLUMNS = [
   { key: "barcode", label: "Barcode", type: "text" }, { key: "sku", label: "SKU", type: "text" },
   { key: "weight", label: "Weight", type: "text" }, { key: "subcategory", label: "Subcategory", type: "text" },
   { key: "purchaseRate", label: "Purchase Rate (PTR)", type: "number" }, { key: "pts", label: "PTS", type: "number" },
-  { key: "sellingPrice", label: "Selling Price (Price/Unit)", type: "number" }, { key: "mrp", label: "MRP", type: "number" }
+  { key: "sellingPrice", label: "Selling Rate", type: "number" }, { key: "mrp", label: "MRP", type: "number" }, { key: "discountedPrice", label: "Discounted Price", type: "number" }
 ] as const;
-const DEFAULT_IMPORT_COLUMNS = ["packSize", "variant", "purchaseRate", "sellingPrice", "mrp"];
+const DEFAULT_IMPORT_COLUMNS = ["packSize", "variant", "purchaseRate", "sellingPrice", "mrp", "discountedPrice"];
 
 const normalizeText = (value: unknown): string => {
   if (value === null || value === undefined) return "";
@@ -292,10 +292,8 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
     item: ReviewItem,
     vendorId: string
   ) => {
-    const price =
-      item.sellingPrice != null && Number(item.sellingPrice) > 0
-        ? Number(item.sellingPrice)
-        : null;
+    const effectiveSellingPrice = item.discountedPrice != null && Number(item.discountedPrice) > 0 ? Number(item.discountedPrice) : item.sellingPrice != null && Number(item.sellingPrice) > 0 ? Number(item.sellingPrice) : null;
+    const regularSellingRate = item.sellingPrice != null && Number(item.sellingPrice) > 0 ? Number(item.sellingPrice) : null;
 
     return {
       vendor_id: vendorId,
@@ -311,7 +309,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
       subcategory:
         item.subcategory ?? null,
 
-      price,
+      price: effectiveSellingPrice,
 
       cost_price:
         item.costPrice ?? null,
@@ -628,6 +626,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
         sellingPrice: item.sellingPrice != null && Number(item.sellingPrice) > 0
           ? Number(item.sellingPrice)
           : null,
+        discountedPrice: item.discountedPrice != null && Number(item.discountedPrice) > 0 ? Number(item.discountedPrice) : null,
         costPrice: item.costPrice != null ? Number(item.costPrice) : null,
         purchaseRate: item.purchaseRate != null ? Number(item.purchaseRate) : null,
         mrp: item.mrp != null ? Number(item.mrp) : null,
@@ -1127,6 +1126,7 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                       <th key={column.key} className="w-[152px] min-w-[152px] px-3 py-3 text-left">{column.label}</th>
                     ))}</>
 
+                    <th className="w-[190px] min-w-[190px] px-3 py-3 text-left">Profit / Loss</th>
                     <th className="w-[140px] min-w-[140px] px-3 py-3 text-left">
                       Status
                     </th>
@@ -1258,6 +1258,23 @@ export default function SmartImport({ onNavigate }: SmartImportProps) {
                           }} className={inputClass} /></td>;
                       })}
 
+<td className="min-w-[190px] px-3 py-2">
+                        {(() => {
+                          const cost = Number(item.purchaseRate ?? item.costPrice ?? item.ptr);
+                          const regular = Number(item.sellingPrice);
+                          const discounted = Number(item.discountedPrice);
+                          const effective = Number.isFinite(discounted) && discounted > 0 ? discounted : regular;
+                          if (!Number.isFinite(cost) || cost <= 0 || !Number.isFinite(effective) || effective <= 0) return <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">Add purchase cost and selling rate</div>;
+                          const profit = effective - cost;
+                          const margin = (profit / effective) * 100;
+                          const tone = profit < 0 ? "red" : margin >= 20 ? "green" : "yellow";
+                          const style = tone === "red" ? "border-red-500/40 bg-red-500/10 text-red-600" : tone === "green" ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600" : "border-amber-500/40 bg-amber-500/10 text-amber-600";
+                          return <div className={`rounded-lg border px-3 py-2 ${style}`}>
+                            <div className="text-xs font-semibold">{profit < 0 ? "Loss" : profit === 0 ? "Break-even" : "Profit"}: ₹{Math.abs(profit).toFixed(2)}</div>
+                            <div className="text-[11px] opacity-80">{margin.toFixed(1)}% margin · {tone === "red" ? "Below cost" : tone === "green" ? "High margin" : "Medium / low margin"}</div>
+                          </div>;
+                        })()}
+                      </td>
 <td className="w-[140px] min-w-[140px] px-3 py-2">
                         <span
                           className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold ${
